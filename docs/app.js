@@ -1,0 +1,1326 @@
+// 생기부 메이트 2026 — 화면 로직
+// 데이터(점검 규칙, 주의사항, 문구 은행 등)는 rules.js, 서버 주소는 config.js 에 있다.
+
+// =========================================================================
+// 0. 저장소·공통 유틸
+// =========================================================================
+const store = {
+  get(key) {
+    try { return localStorage.getItem(key); } catch { return null; }
+  },
+  set(key, value) {
+    try { localStorage.setItem(key, value); return true; } catch { return false; }
+  },
+};
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+// NEIS 바이트 계산 (한글 3B, 줄바꿈 2B, 영문·숫자·공백 1B)
+function calculateNeisBytes(text) {
+  let bytes = 0;
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    if (code === 10) bytes += 2;
+    else if (code === 13) bytes += 0; // \r\n 은 \n 에서 2바이트로 계산
+    else if (code <= 0x7f) bytes += 1;
+    else if (code <= 0x7ff) bytes += 2;
+    else bytes += 3;
+  }
+  return bytes;
+}
+
+function showToast(message, type = 'success') {
+  const container = document.getElementById('toastContainer');
+  const toast = document.createElement('div');
+  const bg = type === 'error' ? 'bg-red-600 text-white' : 'bg-ink text-white';
+  toast.className = `pointer-events-auto px-4 py-2.5 rounded-2xl border-2 border-ink shadow-[3px_3px_0px_#222] font-display text-sm ${bg} transition-all duration-300 max-w-sm`;
+  toast.textContent = message;
+  container.appendChild(toast);
+  setTimeout(() => {
+    toast.style.opacity = '0';
+    toast.style.transform = 'translateY(8px)';
+    setTimeout(() => toast.remove(), 300);
+  }, type === 'error' ? 4200 : 2800);
+}
+
+function openModal(id) {
+  document.getElementById(id).classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.add('hidden');
+  if (!MODAL_IDS.some(m => !document.getElementById(m).classList.contains('hidden'))) {
+    document.body.style.overflow = '';
+  }
+}
+
+const MODAL_IDS = ['guideModal', 'bookmarkModal', 'deleteConfirmModal', 'settingsModal'];
+
+async function copyToClipboard(text) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      const temp = document.createElement('textarea');
+      temp.value = text;
+      temp.style.position = 'fixed';
+      temp.style.left = '-9999px';
+      document.body.appendChild(temp);
+      temp.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(temp);
+      if (!ok) throw new Error('copy failed');
+    }
+    showToast('클립보드에 복사되었습니다! (나이스에 붙여넣기 하세요)');
+  } catch {
+    showToast('복사에 실패했습니다. 직접 선택해 복사해 주세요.', 'error');
+  }
+}
+
+function copyEditorText(textareaId) {
+  const text = document.getElementById(textareaId).value;
+  if (!text.trim()) {
+    showToast('복사할 내용이 없습니다.', 'error');
+    return;
+  }
+  copyToClipboard(text);
+}
+
+// =========================================================================
+// 1. AI 서버 연결 (Claude · 서버 함수 경유, 스트리밍)
+// =========================================================================
+const CONFIG = window.SAENGGIBU_CONFIG || {};
+const AI_URL = new URL('api/ai', CONFIG.apiBase ? CONFIG.apiBase.replace(/\/?$/, '/') : document.baseURI).toString();
+const ACCESS_CODE_KEY = 'saenggibu_mate_2026_access_code';
+const CLIENT_ID_KEY = 'saenggibu_mate_2026_client_id';
+
+const aiState = { status: 'checking', codeRequired: false }; // checking | ready | offline
+let aiBusy = null; // { controller, key }
+
+function getAccessCode() {
+  return (store.get(ACCESS_CODE_KEY) || '').trim();
+}
+
+function getClientId() {
+  let id = store.get(CLIENT_ID_KEY);
+  if (!id) {
+    id = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now());
+    store.set(CLIENT_ID_KEY, id);
+  }
+  return id;
+}
+
+function renderAiStatus() {
+  const badge = document.getElementById('aiStatusBadge');
+  const base = 'px-2.5 py-0.5 text-xs font-display rounded-full border-2 ';
+  if (aiState.status === 'ready') {
+    const needCode = aiState.codeRequired && !getAccessCode();
+    badge.textContent = needCode ? 'AI 접근 코드 필요' : 'AI 사용 가능';
+    badge.className = base + (needCode
+      ? 'bg-orange-100 text-orange-700 border-orange-500'
+      : 'bg-emerald-100 text-emerald-700 border-emerald-600');
+  } else if (aiState.status === 'offline') {
+    badge.textContent = 'AI 미연결 (점검·북마크만 사용)';
+    badge.className = base + 'bg-neutral-100 text-neutral-600 border-neutral-400';
+  } else {
+    badge.textContent = 'AI 확인 중…';
+    badge.className = base + 'bg-cream text-neutral-600 border-neutral-400';
+  }
+}
+
+async function checkAiStatus() {
+  try {
+    const res = await fetch(AI_URL, { method: 'GET', headers: { accept: 'application/json' } });
+    const data = res.ok ? await res.json() : null;
+    if (data && data.ok) {
+      aiState.status = 'ready';
+      aiState.codeRequired = Boolean(data.codeRequired);
+    } else {
+      aiState.status = 'offline';
+    }
+  } catch {
+    aiState.status = 'offline';
+  }
+  renderAiStatus();
+}
+
+function openSettingsModal() {
+  document.getElementById('accessCodeInput').value = getAccessCode();
+  const text = document.getElementById('settingsStatusText');
+  if (aiState.status === 'offline') {
+    text.textContent = '지금은 AI 서버에 연결되어 있지 않습니다. 금지어 점검과 북마크는 그대로 쓸 수 있습니다.';
+  } else if (aiState.codeRequired) {
+    text.textContent = 'AI 초안 작성·다듬기는 접근 코드를 입력한 선생님만 사용할 수 있습니다.';
+  } else {
+    text.textContent = 'AI 초안 작성·다듬기를 바로 사용할 수 있습니다. 접근 코드를 받으셨다면 아래에 입력해 주세요.';
+  }
+  openModal('settingsModal');
+}
+
+function saveSettings() {
+  store.set(ACCESS_CODE_KEY, document.getElementById('accessCodeInput').value.trim());
+  closeModal('settingsModal');
+  renderAiStatus();
+  showToast('설정을 저장했습니다.');
+}
+
+function sleep(ms, signal) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener('abort', () => {
+      clearTimeout(timer);
+      reject(new DOMException('Aborted', 'AbortError'));
+    }, { once: true });
+  });
+}
+
+// 서버가 보내는 NDJSON({"t":…} / {"done":true} / {"error":…})을 읽어 onText로 글자를 넘긴다.
+async function streamAI(payload, signal, onText) {
+  const res = await fetch(AI_URL, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-access-code': getAccessCode(),
+      'x-client-id': getClientId(),
+    },
+    body: JSON.stringify(payload),
+    signal,
+  });
+
+  if (!res.ok || !res.body) {
+    const data = await res.json().catch(() => ({}));
+    let message = data.error || `요청 오류 (${res.status})`;
+    if (res.status === 404 || res.status === 405) message = 'AI 서버가 아직 연결되지 않았습니다. 운영자에게 문의해 주세요.';
+    const err = new Error(message);
+    err.status = res.status;
+    err.retryable = res.status === 429 || res.status >= 500;
+    throw err;
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let finished = false;
+  const handleLine = (line) => {
+    if (!line.trim()) return;
+    const msg = JSON.parse(line);
+    if (msg.t) onText(msg.t);
+    else if (msg.error) {
+      const err = new Error(msg.error);
+      err.retryable = Boolean(msg.retryable);
+      throw err;
+    } else if (msg.done) finished = true;
+  };
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let idx;
+    while ((idx = buffer.indexOf('\n')) !== -1) {
+      const line = buffer.slice(0, idx);
+      buffer = buffer.slice(idx + 1);
+      handleLine(line);
+    }
+  }
+  handleLine(buffer);
+  if (!finished) {
+    const err = new Error('AI 응답이 중간에 끊겼습니다. 다시 시도해 주세요.');
+    err.retryable = true;
+    throw err;
+  }
+}
+
+function cleanAiText(text) {
+  return text.trim().replace(/^["'“”‘’`]+|["'“”‘’`]+$/g, '').trim();
+}
+
+// 편집기 4곳(세특·창체·행특·점검기)의 공통 정보
+const EDITORS = {
+  seteuk: { textarea: 'seteukOutput', limit: () => 1500, refresh: () => handleLiveEditorChange('seteuk', 1500), category: () => '교과 세특' },
+  changche: { textarea: 'changcheOutput', limit: () => getChangcheLimit(), refresh: () => handleLiveEditorChange('changche', getChangcheLimit()), category: () => currentChangcheSub },
+  haengteuk: { textarea: 'haengteukOutput', limit: () => 1500, refresh: () => handleLiveEditorChange('haengteuk', 1500), category: () => '행동특성 및 종합의견' },
+  checker: {
+    textarea: 'checkerInput',
+    limit: () => getCheckerLimit(),
+    refresh: () => runStandaloneChecker(),
+    category: () => document.getElementById('checkerLimitSelect').value,
+  },
+};
+
+// 점검기 탭: 선택한 영역(값)과 그 영역의 바이트 제한(data-limit)
+function getCheckerLimit() {
+  const sel = document.getElementById('checkerLimitSelect');
+  return parseInt(sel.selectedOptions[0].dataset.limit, 10);
+}
+
+function setBusyUi(key, busy, statusText) {
+  document.querySelectorAll('.ai-btn').forEach(b => { b.disabled = busy; });
+  const strip = document.getElementById(`${key}Status`);
+  if (strip) {
+    strip.classList.toggle('hidden', !busy);
+    if (statusText) strip.querySelector('[data-status-text]').textContent = statusText;
+  }
+  if (!busy) document.getElementById(`${key}Loader`).classList.add('hidden');
+}
+
+function cancelAI() {
+  if (aiBusy) aiBusy.controller.abort();
+}
+
+// AI 작업 실행: 글자가 오는 대로 편집기에 흘려 넣고, 혼잡 시 자동 재시도한다.
+async function runAI(key, payload, { successMessage, onDone } = {}) {
+  if (aiBusy) {
+    showToast('다른 AI 작업이 진행 중입니다. 끝난 뒤 다시 눌러 주세요.', 'error');
+    return;
+  }
+  if (aiState.status === 'offline') {
+    showToast('AI 서버가 아직 연결되지 않았습니다. 금지어 점검과 북마크는 사용할 수 있습니다.', 'error');
+    return;
+  }
+  if (aiState.codeRequired && !getAccessCode()) {
+    showToast('AI를 쓰려면 접근 코드를 먼저 입력해 주세요.', 'error');
+    openSettingsModal();
+    return;
+  }
+
+  const editor = EDITORS[key];
+  const textarea = document.getElementById(editor.textarea);
+  const loader = document.getElementById(`${key}Loader`);
+  const previous = textarea.value;
+  const controller = new AbortController();
+  aiBusy = { controller, key };
+  setBusyUi(key, true, 'AI가 작성하고 있습니다…');
+  loader.classList.remove('hidden');
+  textarea.readOnly = true;
+
+  let text = '';
+  let lastRefresh = 0;
+  const MAX_ATTEMPTS = 3;
+  try {
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+      text = '';
+      try {
+        await streamAI(payload, controller.signal, (chunk) => {
+          if (!text) loader.classList.add('hidden');
+          text += chunk;
+          textarea.value = text;
+          textarea.scrollTop = textarea.scrollHeight;
+          const now = Date.now();
+          if (now - lastRefresh > 250) {
+            lastRefresh = now;
+            editor.refresh();
+          }
+        });
+        break;
+      } catch (err) {
+        if (err.name === 'AbortError') throw err;
+        if (err.retryable && !text && attempt < MAX_ATTEMPTS) {
+          setBusyUi(key, true, `이용자가 많아 잠시 기다리는 중… (재시도 ${attempt}/${MAX_ATTEMPTS - 1})`);
+          await sleep(1500 * attempt + Math.random() * 2000, controller.signal);
+          setBusyUi(key, true, 'AI가 작성하고 있습니다…');
+          continue;
+        }
+        throw err;
+      }
+    }
+
+    text = cleanAiText(text);
+    if (!text) throw new Error('AI 응답이 비어 있습니다. 다시 시도해 주세요.');
+    if (onDone) onDone(text);
+    else textarea.value = text;
+    editor.refresh();
+
+    const { matches } = analyzeText(textarea.value, editor.category());
+    const over = calculateNeisBytes(textarea.value) > editor.limit();
+    if (over) showToast('완료했지만 바이트 제한을 넘습니다. ‘✂️ 바이트 맞춰 줄이기’를 눌러 보세요.', 'error');
+    else if (matches.length > 0) showToast(`완료! 주의 표현 ${matches.length}건이 남아 있으니 아래 점검 결과를 확인해 주세요.`);
+    else showToast(successMessage || 'AI 작업이 완료되었습니다! 반드시 관찰 사실에 맞게 다듬어 주세요.');
+  } catch (err) {
+    textarea.value = previous;
+    editor.refresh();
+    if (err.name === 'AbortError') {
+      showToast('AI 작업을 중지했습니다.');
+    } else if (err.status === 401) {
+      showToast('접근 코드가 올바르지 않습니다. 다시 입력해 주세요.', 'error');
+      openSettingsModal();
+    } else {
+      showToast(err.message || 'AI 작업 중 오류가 발생했습니다.', 'error');
+    }
+  } finally {
+    textarea.readOnly = false;
+    aiBusy = null;
+    setBusyUi(key, false);
+  }
+}
+
+// 편집기 아래 버튼 줄(복사·다듬기·줄이기·저장·수정 요청)을 그린다.
+function renderEditorActions() {
+  const theme = { seteuk: 'bg-skyPouch', changche: 'bg-sunPouch', haengteuk: 'bg-pinkPouch', checker: 'bg-mintPouch' };
+  document.querySelectorAll('[data-editor-actions]').forEach(wrap => {
+    const key = wrap.dataset.editorActions;
+    const ta = EDITORS[key].textarea;
+    const isChecker = key === 'checker';
+    wrap.className = 'space-y-2.5';
+    wrap.innerHTML = `
+      <div id="${key}Status" class="hidden flex items-center justify-between gap-2 px-3 py-2 rounded-xl border-2 border-ink bg-butterPouch">
+        <span class="flex items-center gap-2 text-sm font-bold">
+          <span class="inline-block w-3.5 h-3.5 border-2 border-ink border-t-transparent rounded-full animate-spin"></span>
+          <span data-status-text>AI가 작성하고 있습니다…</span>
+        </span>
+        <button type="button" onclick="cancelAI()" class="pouch-btn bg-white px-3 py-1 rounded-lg font-display text-xs">■ 중지</button>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" onclick="aiPolishEditor('${key}')" class="ai-btn pouch-btn bg-mintPouch hover:bg-[#bdd8a6] px-4 py-2 rounded-xl font-display text-sm ${isChecker ? 'flex-1' : ''}">
+          🪄 ${isChecker ? 'AI로 오류 한 번에 안전하게 교정하기' : 'AI 안전 다듬기 (금지어 교정)'}
+        </button>
+        <button type="button" onclick="aiFitEditor('${key}')" class="ai-btn pouch-btn bg-white hover:bg-cream px-4 py-2 rounded-xl font-display text-sm">
+          ✂️ 바이트 맞춰 줄이기
+        </button>
+        <button type="button" onclick="copyEditorText('${ta}')" class="pouch-btn ${theme[key]} px-4 py-2 rounded-xl font-display text-sm">
+          📋 원클릭 복사
+        </button>
+        <button type="button" onclick="openSaveBookmarkModal(EDITORS['${key}'].category(), '${ta}')" class="pouch-btn bg-butterPouch hover:bg-[#f9df7b] px-4 py-2 rounded-xl font-display text-sm">
+          ⭐ 북마크 저장
+        </button>
+        ${isChecker ? `<button type="button" onclick="clearChecker()" class="pouch-btn bg-red-50 hover:bg-red-100 text-red-600 px-3.5 py-2 rounded-xl font-display text-sm">🗑️ 지우기</button>` : ''}
+      </div>
+      <div class="flex flex-col sm:flex-row gap-2">
+        <input id="${key}Instruction" type="text" maxlength="500" aria-label="AI 수정 요청"
+          placeholder="수정 요청 (예: 발표 장면을 더 구체적으로, 조금 더 담백하게)"
+          onkeydown="if(event.key==='Enter'){event.preventDefault();aiRefineEditor('${key}');}"
+          class="flex-1 px-3 py-2 rounded-xl border-2 border-ink bg-cream focus:outline-none focus:bg-white text-sm" />
+        <button type="button" onclick="aiRefineEditor('${key}')" class="ai-btn pouch-btn bg-white hover:bg-butterPouch px-4 py-2 rounded-xl font-display text-sm shrink-0">
+          ✏️ 요청대로 고치기
+        </button>
+      </div>
+    `;
+  });
+}
+
+function editorText(key) {
+  return document.getElementById(EDITORS[key].textarea).value.trim();
+}
+
+function aiPolishEditor(key) {
+  const text = editorText(key);
+  if (!text) return showToast('다듬을 문구가 비어 있습니다.', 'error');
+  runAI(key, { action: 'polish', text, maxBytes: EDITORS[key].limit() }, { successMessage: 'AI 안전 다듬기가 완료되었습니다!' });
+}
+
+function aiFitEditor(key) {
+  const text = editorText(key);
+  if (!text) return showToast('줄일 문구가 비어 있습니다.', 'error');
+  const limit = EDITORS[key].limit();
+  if (calculateNeisBytes(text) <= limit) return showToast('이미 바이트 제한 안에 있습니다.');
+  runAI(key, { action: 'fit', text, maxBytes: limit }, { successMessage: '바이트 제한에 맞게 줄였습니다!' });
+}
+
+function aiRefineEditor(key) {
+  const text = editorText(key);
+  const input = document.getElementById(`${key}Instruction`);
+  const instruction = input.value.trim();
+  if (!text) return showToast('먼저 초안을 만들거나 문구를 입력해 주세요.', 'error');
+  if (!instruction) {
+    input.focus();
+    return showToast('어떻게 고칠지 수정 요청을 적어 주세요.', 'error');
+  }
+  runAI(key, { action: 'refine', text, instruction, maxBytes: EDITORS[key].limit() }, { successMessage: '수정 요청을 반영했습니다!' });
+}
+
+// 분량 선택 (간결·보통·가득)
+const LENGTH_OPTIONS = [
+  { id: 'short', label: '간결', ratio: 0.45 },
+  { id: 'normal', label: '보통', ratio: 0.65 },
+  { id: 'full', label: '가득', ratio: 0.88 },
+];
+const lengthChoice = { seteuk: 'normal', changche: 'normal', haengteuk: 'normal' };
+
+function renderLengthPickers() {
+  document.querySelectorAll('[data-length-picker]').forEach(wrap => {
+    const key = wrap.dataset.lengthPicker;
+    const limit = EDITORS[key].limit();
+    wrap.className = 'flex items-center justify-between gap-2 bg-cream p-2.5 rounded-xl border-2 border-ink';
+    wrap.innerHTML = `
+      <span class="font-display text-sm pl-1">분량</span>
+      <div class="flex gap-1.5">
+        ${LENGTH_OPTIONS.map(o => {
+          const chars = Math.round((limit / 3) * o.ratio / 10) * 10;
+          const active = lengthChoice[key] === o.id;
+          return `<button type="button" onclick="setLength('${key}','${o.id}')" aria-pressed="${active}" class="px-2.5 py-1 rounded-lg border-2 border-ink font-display text-xs ${active ? 'bg-butterPouch' : 'bg-white'}">${o.label} <span class="font-sans">약 ${chars}자</span></button>`;
+        }).join('')}
+      </div>
+    `;
+  });
+}
+
+function setLength(key, id) {
+  lengthChoice[key] = id;
+  renderLengthPickers();
+}
+
+// =========================================================================
+// 2. 금지어·오류 실시간 점검 엔진 (규칙은 rules.js 의 CHECK_RULES)
+// =========================================================================
+// area: 영역 이름(rules.js 의 AREA 값). 영역 전용 규칙(rule.areas)은 해당 영역에서만 검사한다.
+function analyzeText(text, area) {
+  if (!text || !text.trim()) return { matches: [], highlightedHtml: '', grouped: {} };
+
+  const rawMatches = [];
+  for (const rule of CHECK_RULES) {
+    if (rule.areas && !rule.areas.includes(area)) continue;
+    const regex = new RegExp(rule.pattern.source, rule.pattern.flags);
+    let m;
+    while ((m = regex.exec(text)) !== null) {
+      if (m[0].length === 0) {
+        regex.lastIndex++;
+        continue;
+      }
+      if (rule.allow && rule.allow.test(m[0])) continue;
+      rawMatches.push({ start: m.index, end: m.index + m[0].length, word: m[0], rule });
+    }
+  }
+
+  rawMatches.sort((a, b) => {
+    if (a.start !== b.start) return a.start - b.start;
+    if (a.rule.severity !== b.rule.severity) return a.rule.severity === 'critical' ? -1 : 1;
+    return (b.end - b.start) - (a.end - a.start);
+  });
+
+  const resolved = [];
+  let lastEnd = 0;
+  for (const item of rawMatches) {
+    if (item.start >= lastEnd) {
+      resolved.push(item);
+      lastEnd = item.end;
+    }
+  }
+
+  let html = '';
+  let cursor = 0;
+  const grouped = {};
+  for (const item of resolved) {
+    if (item.start > cursor) html += escapeHtml(text.slice(cursor, item.start));
+    const cls = item.rule.severity === 'critical' ? 'err-mark-critical' : 'err-mark-warn';
+    const titleAttr = escapeHtml(`[${item.rule.category}] ${item.rule.reason}`);
+    html += `<mark class="${cls}" title="${titleAttr}">${escapeHtml(item.word)}</mark>`;
+    cursor = item.end;
+    if (!grouped[item.rule.id]) grouped[item.rule.id] = { rule: item.rule, words: new Set() };
+    grouped[item.rule.id].words.add(item.word);
+  }
+  if (cursor < text.length) html += escapeHtml(text.slice(cursor));
+
+  return { matches: resolved, highlightedHtml: html, grouped };
+}
+
+function renderCompactCheckPanel(containerId, text, area) {
+  const container = document.getElementById(containerId);
+  if (!text.trim()) {
+    container.innerHTML = `<p class="text-sm text-neutral-500">문구를 입력하거나 생성하면 실시간 금지어·오류 점검 결과가 여기에 표시됩니다.</p>`;
+    container.className = 'rounded-2xl border-2 border-ink bg-cream p-4';
+    return;
+  }
+
+  const { matches, highlightedHtml, grouped } = analyzeText(text, area);
+  if (matches.length === 0) {
+    container.className = 'rounded-2xl border-2 border-emerald-600 bg-emerald-50 p-4';
+    container.innerHTML = `
+      <div class="flex items-center gap-2 font-display text-emerald-700 text-base">
+        <span>✅</span>
+        <span>발견된 금지어 및 주요 실수 표현이 없습니다!</span>
+      </div>
+      <p class="text-xs text-emerald-800 mt-1">자동 점검은 보조 도구입니다. 최종 입력 전 오탈자·띄어쓰기와 실제 관찰 사실 일치 여부를 한 번 더 확인해 주세요.</p>
+    `;
+    return;
+  }
+
+  container.className = 'rounded-2xl border-2 border-red-500 bg-red-50 p-4 space-y-3';
+  const badgesHtml = Object.values(grouped).map(({ rule, words }) => {
+    const wordList = Array.from(words).map(w => `"${escapeHtml(w)}"`).join(', ');
+    return `
+      <div class="bg-white border-2 border-red-300 rounded-xl p-2.5 text-xs">
+        <div class="flex flex-wrap items-center gap-1.5 mb-1">
+          <span class="px-2 py-0.5 rounded-md ${rule.severity === 'critical' ? 'bg-red-600 text-white' : 'bg-orange-500 text-white'} font-bold">${rule.category}</span>
+          <span class="font-bold text-red-700">${wordList}</span>
+        </div>
+        <p class="text-neutral-700">${rule.reason}</p>
+        <p class="text-emerald-700 font-bold mt-0.5">💡 제안: ${rule.suggestion}</p>
+      </div>
+    `;
+  }).join('');
+
+  container.innerHTML = `
+    <div class="flex items-center justify-between gap-2">
+      <span class="font-display text-red-700 text-base">🚨 주의·금지 표현 ${matches.length}건 발견! (놓치지 마세요)</span>
+    </div>
+    <div class="bg-white border-2 border-red-300 rounded-xl p-3 text-sm leading-loose whitespace-pre-wrap break-words">${highlightedHtml}</div>
+    <div class="space-y-2">${badgesHtml}</div>
+  `;
+}
+
+function handleLiveEditorChange(prefix, maxBytes) {
+  const text = document.getElementById(`${prefix}Output`).value;
+  const bytes = calculateNeisBytes(text);
+  const labelEl = document.getElementById(`${prefix}ByteLabel`);
+  const barEl = document.getElementById(`${prefix}ByteBar`);
+
+  labelEl.textContent = `${bytes.toLocaleString()} / ${maxBytes.toLocaleString()} Byte`;
+  barEl.style.width = `${Math.min(100, Math.round((bytes / maxBytes) * 100))}%`;
+
+  if (bytes > maxBytes) {
+    labelEl.className = 'font-display text-base text-red-600';
+    barEl.className = 'h-full bg-red-600 transition-all duration-200';
+  } else if (bytes > maxBytes * 0.88) {
+    labelEl.className = 'font-display text-base text-orange-600';
+    barEl.className = 'h-full bg-orange-400 transition-all duration-200';
+  } else {
+    labelEl.className = 'font-display text-base text-ink';
+    const colorMap = { seteuk: 'bg-sky-500', changche: 'bg-orange-400', haengteuk: 'bg-pink-400' };
+    barEl.className = `h-full ${colorMap[prefix]} transition-all duration-200`;
+  }
+
+  renderCompactCheckPanel(`${prefix}CheckResult`, text, EDITORS[prefix].category());
+}
+
+// =========================================================================
+// 3. 탭 전환
+// =========================================================================
+const TAB_BG_MAP = {
+  seteuk: 'bg-skyPouch',
+  changche: 'bg-apricotPouch',
+  haengteuk: 'bg-pinkPouch',
+  checker: 'bg-mintPouch',
+  bookmarks: 'bg-butterPouch',
+};
+
+function switchMainTab(tabId) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+  document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+
+  document.querySelectorAll('.tab-btn').forEach(b => {
+    Object.values(TAB_BG_MAP).forEach(cls => b.classList.remove(cls));
+    b.classList.add('bg-white');
+    b.setAttribute('aria-selected', String(b.dataset.tab === tabId));
+  });
+  const activeBtn = document.querySelector(`.tab-btn[data-tab="${tabId}"]`);
+  if (activeBtn) {
+    activeBtn.classList.remove('bg-white');
+    activeBtn.classList.add(TAB_BG_MAP[tabId]);
+  }
+
+  if (tabId === 'bookmarks') {
+    renderBookmarkFilters();
+    renderBookmarks();
+  }
+  if (tabId === 'checker') runStandaloneChecker();
+}
+
+// =========================================================================
+// 4. 탭 1: 교과 세특
+// =========================================================================
+let selectedSeteukKeywords = new Set(['탐구심', '논리적 발표']);
+let seteukVersionCount = 1;
+let seteukVersions = [];
+
+function chipButton(label, active, onclick, activeBg) {
+  return `<button type="button" onclick="${onclick}" aria-pressed="${active}" class="px-3 py-1.5 rounded-xl border-2 border-ink text-xs font-bold transition ${active ? `${activeBg} shadow-[2px_2px_0px_#222]` : 'bg-cream hover:bg-white'}">${label}</button>`;
+}
+
+function initSeteukChips() {
+  document.getElementById('seteukChips').innerHTML = SETEUK_KEYWORDS
+    .map(kw => chipButton(kw, selectedSeteukKeywords.has(kw), `toggleSeteukChip('${kw}')`, 'bg-skyPouch'))
+    .join('');
+}
+
+function toggleSeteukChip(kw) {
+  if (selectedSeteukKeywords.has(kw)) selectedSeteukKeywords.delete(kw);
+  else selectedSeteukKeywords.add(kw);
+  initSeteukChips();
+}
+
+function loadSeteukExample() {
+  document.getElementById('seteukSubject').value = '국어';
+  document.getElementById('seteukCustomSubject').classList.add('hidden');
+  selectedSeteukKeywords = new Set(['논리적 발표', '자료 분석', '협력적 소통']);
+  initSeteukChips();
+  document.getElementById('seteukMemo').value =
+    '주장하는 글쓰기 단원에서 학교 내 분리배출 실태를 직접 조사하고 통계 자료를 인용해 설득력 있는 글을 완성함. 모둠 토의에서 친구들의 반론을 메모하며 경청하고, 핵심 논거를 알기 쉽게 정리하여 발표하는 모습이 돋보임.';
+  showToast('교과 세특 예시 메모를 불러왔습니다!');
+}
+
+function renderSeteukVersionTabs() {
+  const wrap = document.getElementById('seteukVersionTabs');
+  if (seteukVersions.length <= 1) {
+    wrap.classList.add('hidden');
+    return;
+  }
+  wrap.classList.remove('hidden');
+  const labels = ['버전 1 (탐구형)', '버전 2 (협업형)', '버전 3 (성장형)'];
+  wrap.innerHTML = seteukVersions.map((_, idx) => `
+    <button type="button" onclick="selectSeteukVersion(${idx})" class="seteuk-vtab px-2.5 py-1 rounded-lg border-2 border-ink font-display text-xs ${idx === 0 ? 'bg-skyPouch' : 'bg-white'}">
+      ${labels[idx] || `버전 ${idx + 1}`}
+    </button>
+  `).join('');
+}
+
+function selectSeteukVersion(idx) {
+  if (aiBusy) return;
+  document.getElementById('seteukOutput').value = seteukVersions[idx];
+  document.querySelectorAll('.seteuk-vtab').forEach((b, i) => {
+    b.classList.toggle('bg-skyPouch', i === idx);
+    b.classList.toggle('bg-white', i !== idx);
+  });
+  handleLiveEditorChange('seteuk', 1500);
+}
+
+// =========================================================================
+// 5. 탭 2: 창체 특기사항
+// =========================================================================
+let currentChangcheSub = '자율·자치활동';
+let selectedChangcheChips = new Set();
+let activeJayulBankCat = JAYUL_TEMPLATE_BANK[0].category;
+let isJayulBankOpen = true;
+
+function getChangcheLimit() {
+  return CHANGCHE_CONFIG[currentChangcheSub].limit;
+}
+
+function toggleJayulBank() {
+  isJayulBankOpen = !isJayulBankOpen;
+  document.getElementById('jayulBankBody').classList.toggle('hidden', !isJayulBankOpen);
+  document.getElementById('toggleJayulBankBtn').textContent = isJayulBankOpen ? '🔼 접기' : `🔽 펼치기 (${JAYUL_TEMPLATE_BANK.length}개 영역)`;
+}
+
+function renderJayulBank() {
+  const catsWrap = document.getElementById('jayulBankCats');
+  const cardsWrap = document.getElementById('jayulBankCards');
+
+  catsWrap.innerHTML = JAYUL_TEMPLATE_BANK.map((group, gi) => {
+    const active = group.category === activeJayulBankCat;
+    return `<button type="button" onclick="selectJayulBankCat(${gi})" aria-pressed="${active}" class="px-3 py-1.5 rounded-xl border-2 border-ink font-display text-xs transition ${active ? 'bg-sunPouch shadow-[2px_2px_0px_#222]' : 'bg-cream hover:bg-white'}">${escapeHtml(group.category)}</button>`;
+  }).join('');
+
+  const gi = Math.max(0, JAYUL_TEMPLATE_BANK.findIndex(g => g.category === activeJayulBankCat));
+  cardsWrap.innerHTML = JAYUL_TEMPLATE_BANK[gi].items.map((item, idx) => `
+    <div class="rounded-2xl border-2 border-ink bg-cream p-3.5 flex flex-col justify-between gap-2.5">
+      <div class="space-y-1.5">
+        <div class="flex flex-wrap items-center justify-between gap-1.5">
+          <span class="px-2 py-0.5 rounded-lg bg-white border border-ink font-display text-xs text-ink">${escapeHtml(item.tag)}</span>
+          <span class="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-400">✓ ${escapeHtml(item.fixNote)}</span>
+        </div>
+        <p class="text-xs sm:text-sm text-neutral-800 leading-relaxed">${escapeHtml(item.text)}</p>
+      </div>
+      <div class="flex flex-wrap gap-1.5 pt-1">
+        <button type="button" onclick="appendJayulTemplate(${gi}, ${idx}, 'memo')" class="pouch-btn bg-sunPouch hover:bg-[#f5cf3d] px-2.5 py-1 rounded-xl font-display text-xs">➕ 메모에 담기 (AI 조합용)</button>
+        <button type="button" onclick="appendJayulTemplate(${gi}, ${idx}, 'output')" class="pouch-btn bg-white hover:bg-mintPouch px-2.5 py-1 rounded-xl font-display text-xs">📝 초안에 바로 넣기</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function selectJayulBankCat(gi) {
+  activeJayulBankCat = JAYUL_TEMPLATE_BANK[gi].category;
+  renderJayulBank();
+}
+
+function appendJayulTemplate(gi, idx, target) {
+  const item = JAYUL_TEMPLATE_BANK[gi]?.items[idx];
+  if (!item) return;
+  if (target === 'memo') {
+    const memoEl = document.getElementById('changcheMemo');
+    memoEl.value = memoEl.value.trim() ? `${memoEl.value.trim()}\n${item.text}` : item.text;
+    showToast(`"${item.tag}" 문구를 메모에 담았습니다! 여러 개 담아 AI로 연결해 보세요.`);
+  } else {
+    if (aiBusy) return showToast('AI 작업이 끝난 뒤 넣어 주세요.', 'error');
+    const outEl = document.getElementById('changcheOutput');
+    outEl.value = outEl.value.trim() ? `${outEl.value.trim()} ${item.text}` : item.text;
+    handleLiveEditorChange('changche', getChangcheLimit());
+    showToast(`"${item.tag}" 문구를 초안에 바로 넣었습니다!`);
+  }
+}
+
+function switchChangcheSub(sub) {
+  currentChangcheSub = sub;
+  selectedChangcheChips.clear();
+
+  document.querySelectorAll('.cc-sub-btn').forEach(b => {
+    const active = b.dataset.sub === sub;
+    b.classList.toggle('bg-sunPouch', active);
+    b.classList.toggle('bg-white', !active);
+    b.setAttribute('aria-pressed', String(active));
+  });
+
+  const cfg = CHANGCHE_CONFIG[sub];
+  document.getElementById('ccFormTitle').textContent = `${sub} 정보 입력`;
+  document.getElementById('ccSubLimitName').textContent = sub;
+  document.getElementById('changcheCautionBox').innerHTML = cfg.cautionHtml;
+  document.getElementById('changcheMemo').placeholder = cfg.memoPlaceholder;
+  document.getElementById('officerHelperBox').classList.toggle('hidden', sub !== '자율·자치활동');
+  document.getElementById('jayulTemplateBankPanel').classList.toggle('hidden', sub !== '자율·자치활동');
+
+  renderChangcheChips();
+  renderLengthPickers();
+  handleLiveEditorChange('changche', cfg.limit);
+}
+
+function renderChangcheChips() {
+  document.getElementById('changcheChips').innerHTML = CHANGCHE_CONFIG[currentChangcheSub].chips
+    .map(kw => chipButton(kw, selectedChangcheChips.has(kw), `toggleChangcheChip('${kw}')`, 'bg-sunPouch'))
+    .join('');
+}
+
+function toggleChangcheChip(kw) {
+  if (selectedChangcheChips.has(kw)) selectedChangcheChips.delete(kw);
+  else selectedChangcheChips.add(kw);
+  renderChangcheChips();
+}
+
+function renderOfficerPresets() {
+  document.getElementById('officerPresets').innerHTML = OFFICER_PRESETS.map((p, i) => p.wide
+    ? `<button type="button" onclick="insertOfficerPresetByIndex(${i})" class="sm:col-span-2 pouch-btn bg-sunPouch hover:bg-[#f5cf3d] px-2.5 py-1.5 rounded-xl font-display text-xs text-center">${escapeHtml(p.label)} (${p.term}) 바로 삽입</button>`
+    : `<button type="button" onclick="insertOfficerPresetByIndex(${i})" class="pouch-btn bg-white hover:bg-sunPouch px-2.5 py-1.5 rounded-xl font-display text-xs text-left">${escapeHtml(p.label)}<br/><span class="font-sans font-normal text-[11px] ${p.highlight ? 'text-red-600' : 'text-neutral-600'}">(${p.term})</span></button>`
+  ).join('');
+}
+
+function insertOfficerPresetByIndex(i) {
+  const p = OFFICER_PRESETS[i];
+  insertOfficerPreset(p.term, p.scope || null);
+}
+
+function insertOfficerPreset(termStr, forceScope = null) {
+  const scopeSelect = document.getElementById('officerScope');
+  if (forceScope) scopeSelect.value = forceScope;
+  const phrase = `${scopeSelect.value}(${termStr})`;
+  insertAtCursor(document.getElementById('changcheMemo'), phrase);
+  showToast(`"${phrase}" 형식이 삽입되었습니다!`);
+}
+
+function insertCustomOfficerTerm() {
+  const startVal = document.getElementById('customOfficerStart').value;
+  const endVal = document.getElementById('customOfficerEnd').value;
+  if (!startVal || !endVal) return showToast('시작일과 종료일을 모두 선택해 주세요!', 'error');
+  if (endVal < startVal) return showToast('종료일이 시작일보다 빠릅니다.', 'error');
+  const fmt = (d) => d.replace(/-/g, '.') + '.';
+  insertOfficerPreset(`${fmt(startVal)}-${fmt(endVal)}`);
+}
+
+function insertAtCursor(textarea, text) {
+  const start = textarea.selectionStart ?? textarea.value.length;
+  const end = textarea.selectionEnd ?? textarea.value.length;
+  const before = textarea.value.substring(0, start);
+  const after = textarea.value.substring(end);
+  const spacer = before.length > 0 && !before.endsWith(' ') && !before.endsWith('\n') ? ' ' : '';
+  textarea.value = before + spacer + text + (after.startsWith(' ') ? '' : ' ') + after;
+  const newPos = start + spacer.length + text.length + 1;
+  textarea.focus();
+  textarea.setSelectionRange(newPos, newPos);
+}
+
+function loadChangcheExample() {
+  document.getElementById('changcheMemo').value = CHANGCHE_CONFIG[currentChangcheSub].example;
+  showToast(`${currentChangcheSub} 예시 메모를 불러왔습니다!`);
+}
+
+// =========================================================================
+// 6. 탭 3: 행동특성 및 종합의견
+// =========================================================================
+let selectedHaengteukTraits = new Set(['따뜻한 배려심', '솔선수범', '원만한 교우관계']);
+
+function renderHaengteukChips() {
+  document.getElementById('haengteukChipsContainer').innerHTML = HAENGTEUK_CATEGORIES.map(cat => `
+    <div>
+      <div class="text-xs font-display text-neutral-700 mb-1">${cat.label}</div>
+      <div class="flex flex-wrap gap-1.5">
+        ${cat.items.map(item => chipButton(item, selectedHaengteukTraits.has(item), `toggleHaengteukTrait('${item}')`, 'bg-pinkPouch')).join('')}
+      </div>
+    </div>
+  `).join('');
+}
+
+function toggleHaengteukTrait(item) {
+  if (selectedHaengteukTraits.has(item)) selectedHaengteukTraits.delete(item);
+  else selectedHaengteukTraits.add(item);
+  renderHaengteukChips();
+}
+
+function loadHaengteukExample() {
+  selectedHaengteukTraits = new Set(['따뜻한 배려심', '솔선수범', '꾸준한 발전']);
+  renderHaengteukChips();
+  document.getElementById('haengteukMemo').value =
+    '평소 밝은 미소로 친구들을 먼저 챙기며, 학급 청소와 배식 도우미 활동에서 궂은일을 마다하지 않고 묵묵히 완수함. 학기 초 발표에 다소 소극적이었으나 점차 자신감을 얻어 모둠 활동에서 자신의 의견을 차분히 전하는 성장을 보임.';
+  showToast('행특 예시 메모를 불러왔습니다!');
+}
+
+// =========================================================================
+// 7. AI 초안 생성
+// =========================================================================
+function generateDraft(type) {
+  if (type === 'seteuk') {
+    const subjSel = document.getElementById('seteukSubject').value;
+    const subject = subjSel === '직접입력' ? (document.getElementById('seteukCustomSubject').value.trim() || '교과') : subjSel;
+    const memo = document.getElementById('seteukMemo').value.trim();
+    if (!memo) return showToast('수업 활동 및 관찰 메모를 먼저 입력해 주세요!', 'error');
+    const versions = seteukVersionCount;
+    seteukVersions = [];
+    renderSeteukVersionTabs();
+    return runAI('seteuk', {
+      action: 'draft', area: 'seteuk', subject, memo, versions,
+      keywords: Array.from(selectedSeteukKeywords), length: lengthChoice.seteuk,
+    }, {
+      onDone: (text) => {
+        const parts = versions === 3 ? text.split(/\s*={2,}\s*버전\s*구분\s*={2,}\s*/).map(cleanAiText).filter(Boolean) : [text];
+        seteukVersions = parts.length >= 2 ? parts : [];
+        renderSeteukVersionTabs();
+        document.getElementById('seteukOutput').value = parts[0];
+      },
+      successMessage: versions === 3 ? '3가지 버전이 생성되었습니다! 위 버튼으로 비교해 보세요.' : undefined,
+    });
+  }
+
+  if (type === 'changche') {
+    const memo = document.getElementById('changcheMemo').value.trim();
+    if (!memo) return showToast('학생 역할 및 관찰 내용을 먼저 입력해 주세요!', 'error');
+    return runAI('changche', {
+      action: 'draft', area: currentChangcheSub, memo,
+      keywords: Array.from(selectedChangcheChips), length: lengthChoice.changche,
+    });
+  }
+
+  if (type === 'haengteuk') {
+    const memo = document.getElementById('haengteukMemo').value.trim();
+    const traits = Array.from(selectedHaengteukTraits);
+    if (!memo && traits.length === 0) return showToast('학생 특성이나 관찰 메모를 입력해 주세요!', 'error');
+    return runAI('haengteuk', { action: 'draft', area: 'haengteuk', memo, keywords: traits, length: lengthChoice.haengteuk });
+  }
+}
+
+// =========================================================================
+// 8. 탭 4: 금지어·오류 점검기
+// =========================================================================
+function runStandaloneChecker() {
+  const text = document.getElementById('checkerInput').value;
+  const limit = getCheckerLimit();
+  const area = document.getElementById('checkerLimitSelect').value;
+  const bytes = calculateNeisBytes(text);
+
+  const byteLabel = document.getElementById('checkerByteLabel');
+  const byteBar = document.getElementById('checkerByteBar');
+  byteLabel.textContent = `${bytes.toLocaleString()} / ${limit.toLocaleString()} Byte`;
+  byteBar.style.width = `${Math.min(100, Math.round((bytes / limit) * 100))}%`;
+  byteBar.className = bytes > limit ? 'h-full bg-red-600 transition-all' : 'h-full bg-emerald-500 transition-all';
+  byteLabel.className = bytes > limit ? 'font-display text-base text-red-600' : 'font-display text-base text-ink';
+
+  const previewBox = document.getElementById('checkerPreviewBox');
+  const findingsList = document.getElementById('checkerFindingsList');
+  const summaryBadge = document.getElementById('checkerSummaryBadge');
+
+  if (!text.trim()) {
+    previewBox.innerHTML = `<span class="text-neutral-500">왼쪽에 문구를 입력하면 문제가 되는 표현이 붉은 하이라이트로 표시됩니다.</span>`;
+    findingsList.innerHTML = '';
+    summaryBadge.textContent = '대기 중';
+    summaryBadge.className = 'px-3 py-1 rounded-full border-2 border-ink bg-cream font-display text-xs';
+    return;
+  }
+
+  const { matches, highlightedHtml, grouped } = analyzeText(text, area);
+  previewBox.innerHTML = highlightedHtml;
+
+  if (matches.length === 0) {
+    summaryBadge.textContent = '✅ 통과 (오류 0건)';
+    summaryBadge.className = 'px-3 py-1 rounded-full border-2 border-emerald-700 bg-emerald-100 text-emerald-800 font-display text-xs';
+    findingsList.innerHTML = `
+      <div class="rounded-2xl border-2 border-emerald-600 bg-emerald-50 p-4 text-center">
+        <div class="text-2xl mb-1">🎉</div>
+        <p class="font-display text-emerald-800 text-base">금지어 및 자주 실수하는 표현이 발견되지 않았습니다!</p>
+        <p class="text-xs text-emerald-700 mt-1">자동 점검은 보조 도구입니다. 오탈자와 띄어쓰기, 학생 개별 특성 반영 여부를 최종 확인해 주세요.</p>
+      </div>
+    `;
+    return;
+  }
+
+  summaryBadge.textContent = `🚨 주의·금지 ${matches.length}건 발견`;
+  summaryBadge.className = 'px-3 py-1 rounded-full border-2 border-red-600 bg-red-100 text-red-700 font-display text-xs';
+
+  findingsList.innerHTML = Object.values(grouped).map(({ rule, words }) => {
+    const wordPills = Array.from(words).map(w =>
+      `<span class="inline-block px-2 py-0.5 rounded-md bg-red-100 text-red-700 border border-red-400 font-bold text-xs">"${escapeHtml(w)}"</span>`
+    ).join(' ');
+    const critical = rule.severity === 'critical';
+    return `
+      <div class="rounded-2xl border-2 ${critical ? 'border-red-500 bg-red-50/70' : 'border-orange-400 bg-orange-50/70'} p-3.5 space-y-1.5">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="px-2.5 py-0.5 rounded-lg ${critical ? 'bg-red-600' : 'bg-orange-500'} text-white font-display text-xs">${rule.category}</span>
+          <div class="flex flex-wrap gap-1">${wordPills}</div>
+        </div>
+        <p class="text-xs text-neutral-800 leading-relaxed">${rule.reason}</p>
+        <p class="text-xs text-emerald-800 font-bold bg-white/80 rounded-lg px-2.5 py-1.5 border border-emerald-300">💡 수정 제안: ${rule.suggestion}</p>
+      </div>
+    `;
+  }).join('');
+}
+
+function loadCheckerTestExample() {
+  if (aiBusy) return;
+  document.getElementById('checkerInput').value = CHECKER_TEST_EXAMPLE;
+  runStandaloneChecker();
+  showToast('1학기 최다 실수 표현이 담긴 테스트 문장을 불러왔습니다!');
+}
+
+function clearChecker() {
+  if (aiBusy) return;
+  document.getElementById('checkerInput').value = '';
+  runStandaloneChecker();
+}
+
+// =========================================================================
+// 9. 탭 5: 북마크 (localStorage + JSON 백업/복원, 영역별 필터·묶어 보기)
+// =========================================================================
+const STORAGE_KEY = 'saenggibu_mate_2026_bookmarks_v1';
+const BM_AREAS = ['교과 세특', '자율·자치활동', '동아리활동', '진로활동', '행동특성 및 종합의견'];
+const BM_AREA_STYLE = {
+  '교과 세특': { color: 'bg-skyPouch', icon: '📘' },
+  '자율·자치활동': { color: 'bg-sunPouch', icon: '🗳️' },
+  '동아리활동': { color: 'bg-apricotPouch', icon: '🎨' },
+  '진로활동': { color: 'bg-amber-200', icon: '🧭' },
+  '행동특성 및 종합의견': { color: 'bg-pinkPouch', icon: '🩷' },
+  '기타': { color: 'bg-butterPouch', icon: '📎' },
+};
+let activeBmFilter = '전체';
+
+function bmArea(item) {
+  return BM_AREAS.includes(item.category) ? item.category : '기타';
+}
+
+function getBookmarks() {
+  const raw = store.get(STORAGE_KEY);
+  if (!raw) {
+    store.set(STORAGE_KEY, JSON.stringify(DEFAULT_BOOKMARKS));
+    return DEFAULT_BOOKMARKS.map(b => ({ ...b }));
+  }
+  try {
+    const list = JSON.parse(raw);
+    return Array.isArray(list) ? list.filter(x => x && typeof x.content === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function setBookmarks(list) {
+  if (!store.set(STORAGE_KEY, JSON.stringify(list))) {
+    showToast('브라우저 저장 공간에 쓸 수 없습니다. (사생활 보호 모드인지 확인해 주세요)', 'error');
+  }
+  updateBookmarkBadge();
+}
+
+function updateBookmarkBadge() {
+  document.getElementById('navBookmarkCount').textContent = getBookmarks().length;
+}
+
+function bookmarkQuery() {
+  return (document.getElementById('bookmarkSearchInput').value || '').trim().toLowerCase();
+}
+
+function matchesQuery(item, query) {
+  return !query || String(item.title || '').toLowerCase().includes(query) || item.content.toLowerCase().includes(query);
+}
+
+// 영역별 필터 버튼 (영역마다 저장 개수 표시)
+function renderBookmarkFilters() {
+  const query = bookmarkQuery();
+  const list = getBookmarks().filter(item => matchesQuery(item, query));
+  const counts = { '전체': list.length };
+  list.forEach(item => { counts[bmArea(item)] = (counts[bmArea(item)] || 0) + 1; });
+  const areas = ['전체', ...BM_AREAS, ...(counts['기타'] ? ['기타'] : [])];
+  if (!areas.includes(activeBmFilter)) activeBmFilter = '전체';
+
+  document.getElementById('bookmarkFilterBtns').innerHTML = areas.map(area => {
+    const active = activeBmFilter === area;
+    const icon = area === '전체' ? '🗂️' : BM_AREA_STYLE[area].icon;
+    const n = counts[area] || 0;
+    return `
+      <button type="button" onclick="setBmFilter('${area}')" aria-pressed="${active}"
+        class="px-3 py-1.5 rounded-xl border-2 border-ink font-display text-xs transition flex items-center gap-1.5 ${active ? 'bg-butterPouch shadow-[2px_2px_0px_#222]' : 'bg-cream hover:bg-white'} ${n === 0 && !active ? 'opacity-60' : ''}">
+        <span>${icon} ${area}</span>
+        <span class="px-1.5 py-0.5 rounded-full text-[11px] font-sans font-bold ${active ? 'bg-ink text-white' : 'bg-white border border-ink'}">${n}</span>
+      </button>
+    `;
+  }).join('');
+}
+
+function setBmFilter(area) {
+  activeBmFilter = area;
+  renderBookmarkFilters();
+  renderBookmarks();
+}
+
+function bookmarkCardHtml(item) {
+  const bytes = calculateNeisBytes(item.content);
+  const { matches } = analyzeText(item.content, item.category);
+  const area = bmArea(item);
+  return `
+    <article class="pouch-card rounded-3xl bg-white p-5 flex flex-col justify-between gap-3">
+      <div class="space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="px-2.5 py-0.5 rounded-full border-2 border-ink font-display text-xs ${BM_AREA_STYLE[area].color}">${escapeHtml(item.category || area)}</span>
+            <span class="px-2 py-0.5 rounded-full bg-cream border border-ink text-[11px] font-bold">${bytes.toLocaleString()} Byte</span>
+            ${matches.length > 0
+              ? `<span class="px-2 py-0.5 rounded-full bg-red-100 text-red-700 border border-red-400 text-[11px] font-bold">🚨 주의 ${matches.length}건</span>`
+              : `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-400 text-[11px] font-bold">✅ 안전</span>`}
+          </div>
+          <span class="text-xs text-neutral-500">${escapeHtml(item.createdAt || '')}</span>
+        </div>
+        <h4 class="font-display text-lg text-ink">${escapeHtml(item.title || '')}</h4>
+        <p class="text-sm text-neutral-800 leading-relaxed whitespace-pre-wrap break-words bg-cream p-3 rounded-2xl border border-ink/20">${escapeHtml(item.content)}</p>
+      </div>
+      <div class="flex flex-wrap gap-1.5 pt-1">
+        <button type="button" onclick="copyTextDirect('${item.id}')" class="pouch-btn bg-butterPouch hover:bg-[#f9df7b] px-3 py-1.5 rounded-xl font-display text-xs">📋 복사</button>
+        <button type="button" onclick="sendBookmarkToChecker('${item.id}')" class="pouch-btn bg-mintPouch hover:bg-[#bad8a1] px-3 py-1.5 rounded-xl font-display text-xs">🚨 점검기로 보내기</button>
+        <button type="button" onclick="openEditBookmarkModal('${item.id}')" class="pouch-btn bg-white hover:bg-skyPouch px-3 py-1.5 rounded-xl font-display text-xs">✏️ 수정</button>
+        <button type="button" onclick="requestDeleteBookmark('${item.id}')" class="pouch-btn bg-red-50 hover:bg-red-100 text-red-600 px-3 py-1.5 rounded-xl font-display text-xs">🗑️ 삭제</button>
+      </div>
+    </article>
+  `;
+}
+
+function renderBookmarks() {
+  renderBookmarkFilters();
+  const query = bookmarkQuery();
+  const sort = document.getElementById('bookmarkSortSelect').value;
+  const all = getBookmarks();
+  let filtered = all.filter(item => matchesQuery(item, query) && (activeBmFilter === '전체' || bmArea(item) === activeBmFilter));
+  if (sort === 'oldest') filtered = filtered.slice().reverse();
+  else if (sort === 'title') filtered = filtered.slice().sort((a, b) => String(a.title || '').localeCompare(String(b.title || ''), 'ko'));
+
+  const summary = document.getElementById('bookmarkResultSummary');
+  const grid = document.getElementById('bookmarksGrid');
+  summary.textContent = `${activeBmFilter === '전체' ? '전체 영역' : activeBmFilter} · ${filtered.length}개 표시 (저장된 북마크 ${all.length}개)${query ? ` · 검색어 "${query}"` : ''}`;
+
+  if (filtered.length === 0) {
+    const filtering = query || activeBmFilter !== '전체';
+    grid.innerHTML = `
+      <div class="pouch-card rounded-3xl bg-white p-10 text-center space-y-2">
+        <div class="text-4xl">🐶</div>
+        <p class="font-display text-xl text-ink">${filtering ? '조건에 맞는 북마크가 없습니다.' : '저장된 북마크가 없습니다.'}</p>
+        <p class="text-sm text-neutral-600">${filtering
+          ? `다른 영역을 고르거나 검색어를 지워 보세요.`
+          : `초안을 작성하고 '⭐ 북마크 저장' 버튼을 누르거나 새 문구를 직접 추가해 보세요!`}</p>
+        ${filtering ? `<button type="button" onclick="resetBookmarkFilters()" class="pouch-btn bg-butterPouch px-4 py-1.5 rounded-xl font-display text-sm">전체 보기</button>` : ''}
+      </div>
+    `;
+    return;
+  }
+
+  // '전체'에서는 영역별로 묶어서, 특정 영역을 고르면 그 영역만 보여 준다.
+  const groups = activeBmFilter === '전체'
+    ? [...BM_AREAS, '기타'].map(area => ({ area, items: filtered.filter(item => bmArea(item) === area) })).filter(g => g.items.length)
+    : [{ area: activeBmFilter, items: filtered }];
+
+  grid.innerHTML = groups.map(({ area, items }) => `
+    <section class="space-y-3">
+      <div class="flex items-center gap-2">
+        <span class="px-3 py-1 rounded-xl border-2 border-ink font-display text-sm ${BM_AREA_STYLE[area].color}">${BM_AREA_STYLE[area].icon} ${area}</span>
+        <span class="text-xs font-bold text-neutral-600">${items.length}개</span>
+        <span class="flex-1 border-t-2 border-dashed border-ink/30"></span>
+        ${activeBmFilter === '전체' ? `<button type="button" onclick="setBmFilter('${area}')" class="text-xs font-bold underline underline-offset-2 text-neutral-700 hover:text-ink">이 영역만 보기</button>` : ''}
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">${items.map(bookmarkCardHtml).join('')}</div>
+    </section>
+  `).join('');
+}
+
+function resetBookmarkFilters() {
+  document.getElementById('bookmarkSearchInput').value = '';
+  setBmFilter('전체');
+}
+
+function openSaveBookmarkModal(defaultCategory, sourceTextareaId) {
+  const content = sourceTextareaId ? document.getElementById(sourceTextareaId).value.trim() : '';
+  if (sourceTextareaId && !content) return showToast('저장할 문구가 비어 있습니다.', 'error');
+  document.getElementById('bmEditId').value = '';
+  document.getElementById('bookmarkModalTitle').textContent = '⭐ 북마크 저장하기';
+  document.getElementById('bmCategory').value = BM_AREAS.includes(defaultCategory) ? defaultCategory : '교과 세특';
+  document.getElementById('bmTitle').value = '';
+  document.getElementById('bmContent').value = content;
+  openModal('bookmarkModal');
+  document.getElementById('bmTitle').focus();
+}
+
+function openEditBookmarkModal(id) {
+  const item = getBookmarks().find(b => b.id === id);
+  if (!item) return;
+  document.getElementById('bmEditId').value = item.id;
+  document.getElementById('bookmarkModalTitle').textContent = '✏️ 북마크 수정하기';
+  document.getElementById('bmCategory').value = BM_AREAS.includes(item.category) ? item.category : '교과 세특';
+  document.getElementById('bmTitle').value = item.title || '';
+  document.getElementById('bmContent').value = item.content;
+  openModal('bookmarkModal');
+}
+
+function todayStamp() {
+  const d = new Date();
+  return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}.`;
+}
+
+function newBookmarkId() {
+  return 'bm-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+}
+
+function saveBookmarkFromModal() {
+  const editId = document.getElementById('bmEditId').value;
+  const category = document.getElementById('bmCategory').value;
+  const title = document.getElementById('bmTitle').value.trim() || `${category} 문구`;
+  const content = document.getElementById('bmContent').value.trim();
+  if (!content) return showToast('저장할 문구를 입력해 주세요!', 'error');
+
+  const list = getBookmarks();
+  if (editId) {
+    const idx = list.findIndex(b => b.id === editId);
+    if (idx !== -1) list[idx] = { ...list[idx], category, title, content };
+    showToast('북마크가 수정되었습니다!');
+  } else {
+    list.unshift({ id: newBookmarkId(), category, title, content, createdAt: todayStamp() });
+    showToast(`'${category}' 영역에 저장되었습니다!`);
+  }
+
+  setBookmarks(list);
+  closeModal('bookmarkModal');
+  renderBookmarks();
+}
+
+function requestDeleteBookmark(id) {
+  document.getElementById('deleteTargetId').value = id;
+  openModal('deleteConfirmModal');
+}
+
+function confirmDeleteBookmark() {
+  const id = document.getElementById('deleteTargetId').value;
+  setBookmarks(getBookmarks().filter(b => b.id !== id));
+  closeModal('deleteConfirmModal');
+  renderBookmarks();
+  showToast('북마크가 삭제되었습니다.');
+}
+
+function copyTextDirect(id) {
+  const item = getBookmarks().find(b => b.id === id);
+  if (item) copyToClipboard(item.content);
+}
+
+function sendBookmarkToChecker(id) {
+  if (aiBusy) return showToast('AI 작업이 끝난 뒤 보내 주세요.', 'error');
+  const item = getBookmarks().find(b => b.id === id);
+  if (!item) return;
+  document.getElementById('checkerInput').value = item.content;
+  const sel = document.getElementById('checkerLimitSelect');
+  sel.value = [...sel.options].some(o => o.value === item.category) ? item.category : '교과 세특';
+  switchMainTab('checker');
+  showToast('금지어·오류 점검기로 문구를 보냈습니다!');
+}
+
+function exportBookmarks() {
+  const blob = new Blob([JSON.stringify(getBookmarks(), null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `생기부메이트_북마크_${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('북마크가 JSON 파일로 백업되었습니다!');
+}
+
+function importBookmarks(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const imported = JSON.parse(e.target.result);
+      if (!Array.isArray(imported)) throw new Error('Invalid format');
+      const existing = getBookmarks();
+      const seen = new Set(existing.map(b => `${b.category}\u0000${b.content}`));
+      const usedIds = new Set(existing.map(b => b.id));
+      const added = [];
+      for (const x of imported) {
+        if (!x || typeof x.content !== 'string' || !x.content.trim()) continue;
+        const category = BM_AREAS.includes(x.category) ? x.category : '교과 세특';
+        const key = `${category}\u0000${x.content}`;
+        if (seen.has(key)) continue; // 같은 영역의 같은 문구는 건너뜀
+        seen.add(key);
+        let id = typeof x.id === 'string' && /^[\w-]{1,40}$/.test(x.id) && !usedIds.has(x.id) ? x.id : newBookmarkId();
+        usedIds.add(id);
+        added.push({
+          id,
+          category,
+          title: typeof x.title === 'string' && x.title.trim() ? x.title.trim().slice(0, 80) : '불러온 문구',
+          content: x.content,
+          createdAt: typeof x.createdAt === 'string' ? x.createdAt.slice(0, 20) : '',
+        });
+      }
+      setBookmarks([...added, ...existing]);
+      renderBookmarks();
+      showToast(`${added.length}개의 북마크를 불러왔습니다!${imported.length > added.length ? ' (중복·빈 항목 제외)' : ''}`);
+    } catch {
+      showToast('올바른 북마크 JSON 파일이 아닙니다.', 'error');
+    }
+    event.target.value = '';
+  };
+  reader.readAsText(file);
+}
+
+// =========================================================================
+// 10. 초기화
+// =========================================================================
+window.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('guideModalBody').innerHTML = GUIDE_HTML;
+  renderEditorActions();
+  renderOfficerPresets();
+  initSeteukChips();
+  renderJayulBank();
+  switchChangcheSub('자율·자치활동'); // 분량 선택 버튼도 여기서 그려진다
+  renderHaengteukChips();
+  renderBookmarkFilters();
+  updateBookmarkBadge();
+  renderBookmarks();
+  renderAiStatus();
+  checkAiStatus();
+
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => switchMainTab(btn.dataset.tab));
+  });
+
+  document.getElementById('seteukSubject').addEventListener('change', (e) => {
+    const customInput = document.getElementById('seteukCustomSubject');
+    customInput.classList.toggle('hidden', e.target.value !== '직접입력');
+    if (e.target.value === '직접입력') customInput.focus();
+  });
+
+  document.querySelectorAll('.seteuk-ver-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      seteukVersionCount = parseInt(btn.dataset.ver, 10);
+      document.querySelectorAll('.seteuk-ver-btn').forEach(b => {
+        b.classList.toggle('bg-skyPouch', b === btn);
+        b.classList.toggle('bg-white', b !== btn);
+      });
+    });
+  });
+
+  document.getElementById('openGuideModalBtn').addEventListener('click', () => openModal('guideModal'));
+
+  MODAL_IDS.forEach(id => {
+    document.getElementById(id).addEventListener('click', (e) => {
+      if (e.target.id === id) closeModal(id);
+    });
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const open = MODAL_IDS.filter(id => !document.getElementById(id).classList.contains('hidden')).pop();
+    if (open) closeModal(open);
+  });
+});

@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>생기부 메이트 2026 | 담임·교과 선생님 생기부 초안 & 점검 도우미</title>
+  <meta name="description" content="2026학년도 학교생활기록부 기재요령에 맞춘 초안 작성·금지어 점검 도우미" />
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Jua (Playful Headings) & Gowun Dodum (Warm, Clean Body) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['"Jua"', 'sans-serif'],
+            sans: ['"Gowun Dodum"', 'sans-serif'],
+          },
+          colors: {
+            cream: '#FAF9F6',
+            ink: '#222222',
+            skyPouch: '#C9E4F5',
+            mustardPouch: '#E5BC67',
+            apricotPouch: '#F79B60',
+            sunPouch: '#F7D95B',
+            pinkPouch: '#F3C6CE',
+            mintPouch: '#CCE2B9',
+            butterPouch: '#FCE89D',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #FAF9F6;
+      color: #222222;
+      font-family: 'Gowun Dodum', sans-serif;
+      background-image: radial-gradient(#e5e1d8 1px, transparent 1px);
+      background-size: 22px 22px;
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Jua', sans-serif;
+      letter-spacing: -0.01em;
+    }
+
+    .pouch-card { border: 2px solid #222222; box-shadow: 4px 4px 0px #222222; }
+    .pouch-card-sm { border: 2px solid #222222; box-shadow: 2.5px 2.5px 0px #222222; }
+
+    .pouch-btn {
+      border: 2px solid #222222;
+      box-shadow: 3px 3px 0px #222222;
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease;
+    }
+    .pouch-btn:hover:not(:disabled) { transform: translate(-1.5px, -1.5px); box-shadow: 4.5px 4.5px 0px #222222; }
+    .pouch-btn:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: 1px 1px 0px #222222; }
+    .pouch-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .dalmatian-bg {
+      background-color: #CCE2B9;
+      background-image:
+        radial-gradient(#222222 2.2px, transparent 2.2px),
+        radial-gradient(#222222 1.5px, transparent 1.5px);
+      background-size: 46px 46px;
+      background-position: 0 0, 23px 23px;
+    }
+
+    .err-mark-critical {
+      background-color: #FEE2E2; color: #DC2626; border-bottom: 2.5px solid #EF4444;
+      border-radius: 6px; padding: 1px 5px; font-weight: 700; cursor: pointer; display: inline;
+      box-decoration-break: clone; -webkit-box-decoration-break: clone;
+    }
+    .err-mark-warn {
+      background-color: #FFEDD5; color: #C2410C; border-bottom: 2.5px dashed #F97316;
+      border-radius: 6px; padding: 1px 5px; font-weight: 700; cursor: pointer; display: inline;
+      box-decoration-break: clone; -webkit-box-decoration-break: clone;
+    }
+
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #FAF9F6; }
+    ::-webkit-scrollbar-thumb { background: #d1cbc0; border-radius: 999px; border: 2px solid #FAF9F6; }
+    ::-webkit-scrollbar-thumb:hover { background: #222222; }
+
+    @keyframes gentleBob { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-3px); } }
+    .mascot-bob { animation: gentleBob 3.2s ease-in-out infinite; }
+    @media (prefers-reduced-motion: reduce) { .mascot-bob, .animate-pulse, .animate-spin { animation: none !important; } }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ==================== TOP HEADER ==================== -->
+  <header class="sticky top-0 z-30 bg-[#FAF9F6]/95 backdrop-blur-sm border-b-2 border-[#222222]">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 rounded-2xl bg-skyPouch pouch-card-sm flex items-center justify-center shrink-0 overflow-hidden">
+          <svg viewBox="0 0 64 64" class="w-11 h-11 mascot-bob" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M16 56 C14 34, 18 18, 30 16 C44 14, 52 26, 52 56 Z" fill="#E5BC67" stroke="#222222" stroke-width="2.8" stroke-linejoin="round"/>
+            <path d="M22 22 C16 23, 12 24, 11 26 C10 28, 14 29, 20 28" fill="#E5BC67" stroke="#222222" stroke-width="2.5" stroke-linecap="round"/>
+            <ellipse cx="12" cy="26" rx="2.5" ry="2" fill="#222222"/>
+            <circle cx="24" cy="19" r="4.5" fill="#FFFFFF" stroke="#222222" stroke-width="2.2"/>
+            <circle cx="23.5" cy="19" r="1.6" fill="#222222"/>
+            <circle cx="31.5" cy="18.5" r="4.5" fill="#FFFFFF" stroke="#222222" stroke-width="2.2"/>
+            <circle cx="31" cy="18.5" r="1.6" fill="#222222"/>
+            <path d="M26 30 L25 46 M34 28 L34 48 M42 30 L43 46" stroke="#222222" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-2xl sm:text-3xl font-display text-ink leading-none">생기부 메이트 2026</h1>
+            <span class="px-2.5 py-0.5 text-xs font-display rounded-full bg-red-100 text-red-600 border-2 border-red-500">
+              2026 기재요령 반영
+            </span>
+            <span id="aiStatusBadge" class="px-2.5 py-0.5 text-xs font-display rounded-full bg-cream text-neutral-600 border-2 border-neutral-400">
+              AI 확인 중…
+            </span>
+          </div>
+          <p class="text-xs sm:text-sm text-neutral-700 mt-0.5">
+            담임·교과 선생님을 위한 초안 작성 &amp; 금지어 자동 점검 도우미
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3">
+        <button
+          id="openGuideModalBtn"
+          type="button"
+          class="pouch-btn bg-red-50 hover:bg-red-100 text-red-700 font-display text-sm sm:text-base px-3.5 py-2 rounded-xl flex items-center gap-1.5"
+        >
+          <span class="inline-block w-2.5 h-2.5 rounded-full bg-red-600 animate-pulse"></span>
+          <span>2026 핵심 주의사항 &amp; 기준표</span>
+        </button>
+        <button
+          type="button"
+          onclick="openSettingsModal()"
+          class="pouch-btn bg-white hover:bg-cream font-display text-sm sm:text-base px-3 py-2 rounded-xl"
+          aria-label="설정"
+        >
+          ⚙ 설정
+        </button>
+      </div>
+    </div>
+
+    <!-- ==================== NAVIGATION TABS ==================== -->
+    <nav class="max-w-6xl mx-auto px-4 pb-3 pt-1">
+      <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1" role="tablist">
+        <button data-tab="seteuk" role="tab" class="tab-btn pouch-btn shrink-0 px-4 py-2.5 rounded-2xl font-display text-sm sm:text-base flex items-center gap-2 bg-skyPouch text-ink">
+          <span>📘</span><span>교과 세특</span>
+        </button>
+        <button data-tab="changche" role="tab" class="tab-btn pouch-btn shrink-0 px-4 py-2.5 rounded-2xl font-display text-sm sm:text-base flex items-center gap-2 bg-white text-ink">
+          <span>🧡</span><span>창체 특기사항</span>
+        </button>
+        <button data-tab="haengteuk" role="tab" class="tab-btn pouch-btn shrink-0 px-4 py-2.5 rounded-2xl font-display text-sm sm:text-base flex items-center gap-2 bg-white text-ink">
+          <span>🩷</span><span>행동특성 및 종합의견</span>
+        </button>
+        <button data-tab="checker" role="tab" class="tab-btn pouch-btn shrink-0 px-4 py-2.5 rounded-2xl font-display text-sm sm:text-base flex items-center gap-2 bg-white text-ink">
+          <span>🚨</span><span>금지어·오류 점검기</span>
+        </button>
+        <button data-tab="bookmarks" role="tab" class="tab-btn pouch-btn shrink-0 px-4 py-2.5 rounded-2xl font-display text-sm sm:text-base flex items-center gap-2 bg-white text-ink">
+          <span>⭐</span><span>내 북마크</span>
+          <span id="navBookmarkCount" class="px-2 py-0.5 text-xs rounded-full bg-ink text-white">0</span>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- ==================== MAIN CONTENT ==================== -->
+  <main class="max-w-6xl w-full mx-auto px-4 py-6 flex-1 space-y-6">
+
+    <!-- ============================================================ -->
+    <!-- TAB 1: 교과 세특 -->
+    <!-- ============================================================ -->
+    <section id="tab-seteuk" class="tab-panel space-y-5">
+      <div class="pouch-card rounded-3xl bg-skyPouch p-5 sm:p-6">
+        <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+          <div class="flex items-start gap-4">
+            <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-white pouch-card-sm shrink-0 flex items-center justify-center p-1">
+              <svg viewBox="0 0 100 100" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="8" y="8" width="84" height="84" rx="16" fill="#C9E4F5"/>
+                <path d="M22 90 C20 55, 25 26, 46 24 C68 22, 80 38, 78 90 Z" fill="#E5BC67" stroke="#222222" stroke-width="3.2" stroke-linejoin="round"/>
+                <path d="M32 34 C22 35, 14 37, 13 40 C12 43, 18 44, 28 43" fill="#E5BC67" stroke="#222222" stroke-width="3" stroke-linecap="round"/>
+                <ellipse cx="14.5" cy="40" rx="4" ry="3" fill="#222222"/>
+                <circle cx="35" cy="30" r="6.5" fill="#FFFFFF" stroke="#222222" stroke-width="2.6"/>
+                <circle cx="34" cy="30" r="2.3" fill="#222222"/>
+                <circle cx="46" cy="29" r="6.5" fill="#FFFFFF" stroke="#222222" stroke-width="2.6"/>
+                <circle cx="45" cy="29" r="2.3" fill="#222222"/>
+                <path d="M36 48 L35 76 M48 44 L48 78 M60 46 L61 76 M69 54 L70 76" stroke="#222222" stroke-width="2.2" stroke-linecap="round"/>
+                <ellipse cx="52" cy="64" rx="8" ry="5" fill="#C9E4F5" stroke="#222222" stroke-width="2"/>
+                <path d="M60 64 L65 60 L65 68 Z" fill="#C9E4F5" stroke="#222222" stroke-width="2" stroke-linejoin="round"/>
+                <circle cx="48" cy="63" r="1.2" fill="#222222"/>
+              </svg>
+            </div>
+            <div>
+              <span class="inline-block px-3 py-0.5 rounded-full bg-mustardPouch border-2 border-ink font-display text-xs mb-1.5">
+                과목별 세부능력 및 특기사항 · 최대 1,500 Byte
+              </span>
+              <h2 class="text-2xl sm:text-3xl font-display text-ink">교과 세특 초안 작성실</h2>
+              <p class="text-sm text-neutral-800 mt-1">
+                성취기준·성취수준에 근거해 수업 중 관찰한 학생의 학습 과정과 개별 특성을 명사형 어미로 작성합니다.
+              </p>
+            </div>
+          </div>
+          <button type="button" onclick="loadSeteukExample()" class="pouch-btn bg-white hover:bg-butterPouch px-4 py-2 rounded-xl font-display text-sm shrink-0">
+            ✨ 예시 메모 채우기
+          </button>
+        </div>
+
+        <div id="seteukCautionBox" class="mt-4 bg-red-50 border-2 border-red-500 rounded-2xl p-3.5 sm:p-4 text-sm">
+          <div class="flex items-center gap-2 font-display text-red-700 text-base mb-2">
+            <span>🚨</span>
+            <span>교과 세특 작성 시 선생님들이 가장 많이 놓치는 붉은 주의사항!</span>
+          </div>
+          <div class="flex flex-wrap gap-2 mb-2">
+            <span class="px-2.5 py-1 rounded-lg bg-red-600 text-white font-bold text-xs">방과후학교·소논문·K-MOOC·대회(명칭 변경 포함) 절대 불가</span>
+            <span class="px-2.5 py-1 rounded-lg bg-red-600 text-white font-bold text-xs">'특이사항 없음.'은 학관위 심의 필수</span>
+            <span class="px-2.5 py-1 rounded-lg bg-red-600 text-white font-bold text-xs">AI 생성 문구 그대로 복붙 금지 (관찰 내용 반영 수정)</span>
+          </div>
+          <p class="text-red-800 text-xs sm:text-sm leading-relaxed">
+            • <strong>셀프 생기부형(~깨달음, ~느낌), 과거형(~했다, ~았음), '~이해함', '학업 성취~', '~고사(중간·기말·모의고사)', 나라명, '~대회'</strong> 표현은 자동으로 붉게 경고됩니다.<br/>
+            • 활동 단순 나열이나 여러 학생에게 동일한 문구 반복 입력을 지양해 주세요. (자유학기 과목은 전 수강생 입력)
+          </p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-5 pouch-card rounded-3xl bg-white p-5 space-y-4">
+          <h3 class="font-display text-xl flex items-center gap-2">
+            <span class="w-7 h-7 rounded-lg bg-skyPouch border-2 border-ink flex items-center justify-center text-sm">1</span>
+            <span>수업 관찰 정보 입력</span>
+          </h3>
+
+          <div>
+            <label for="seteukSubject" class="block font-display text-sm mb-1.5">교과목 선택</label>
+            <div class="grid grid-cols-2 gap-2">
+              <select id="seteukSubject" class="w-full px-3 py-2.5 rounded-xl border-2 border-ink bg-cream focus:outline-none focus:bg-white text-sm font-bold">
+                <option value="국어">국어</option>
+                <option value="영어">영어</option>
+                <option value="수학">수학</option>
+                <option value="사회">사회</option>
+                <option value="역사">역사</option>
+                <option value="도덕">도덕</option>
+                <option value="과학">과학</option>
+                <option value="기술·가정">기술·가정</option>
+                <option value="정보">정보</option>
+                <option value="체육">체육</option>
+                <option value="음악">음악</option>
+                <option value="미술">미술</option>
+                <option value="한문/제2외국어">한문/제2외국어</option>
+                <option value="직접입력">직접 입력</option>
+              </select>
+              <input id="seteukCustomSubject" type="text" maxlength="30" placeholder="교과명 직접 입력" class="hidden w-full px-3 py-2.5 rounded-xl border-2 border-ink bg-cream focus:outline-none focus:bg-white text-sm" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block font-display text-sm mb-1.5">성취수준 및 태도 키워드 (다중 선택)</label>
+            <div id="seteukChips" class="flex flex-wrap gap-2"></div>
+          </div>
+
+          <div>
+            <label for="seteukMemo" class="block font-display text-sm mb-1.5">수업 활동 및 관찰 메모 <span class="font-sans text-xs text-neutral-500">(학생 이름은 적지 마세요)</span></label>
+            <textarea
+              id="seteukMemo"
+              rows="5"
+              maxlength="3000"
+              placeholder="예: 주장하는 글쓰기 단원에서 환경 보호를 주제로 근거 자료를 조사해 발표함. 모둠 토론에서 친구 의견을 경청하고 반론을 논리적으로 정리하여 보고서를 완성함."
+              class="w-full p-3.5 rounded-2xl border-2 border-ink bg-cream focus:outline-none focus:bg-white text-sm leading-relaxed resize-y"
+            ></textarea>
+          </div>
+
+          <div class="pt-1 space-y-3">
+            <div class="flex items-center justify-between gap-2 bg-cream p-2.5 rounded-xl border-2 border-ink">
+              <span class="font-display text-sm pl-1">생성 버전 수</span>
+              <div class="flex gap-1.5">
+                <button type="button" data-ver="1" class="seteuk-ver-btn px-3 py-1 rounded-lg border-2 border-ink font-display text-xs bg-skyPouch">1개 버전</button>
+                <button type="button" data-ver="3" class="seteuk-ver-btn px-3 py-1 rounded-lg border-2 border-ink font-display text-xs bg-white">3개 비교 생성</button>
+              </div>
+            </div>
+            <div data-length-picker="seteuk"></div>
+
+            <button id="generateSeteukBtn" type="button" onclick="generateDraft('seteuk')" class="ai-btn w-full pouch-btn bg-mustardPouch hover:bg-[#ecc776] text-ink font-display text-lg py-3 rounded-2xl flex items-center justify-center gap-2">
+              <span>🐾</span>
+              <span>AI 교과 세특 초안 생성하기</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="lg:col-span-7 pouch-card rounded-3xl bg-white p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="font-display text-xl flex items-center gap-2">
+              <span class="w-7 h-7 rounded-lg bg-skyPouch border-2 border-ink flex items-center justify-center text-sm">2</span>
+              <span>초안 편집 &amp; 실시간 점검</span>
+            </h3>
+            <div id="seteukVersionTabs" class="hidden flex items-center gap-1.5"></div>
+          </div>
+
+          <div class="bg-cream border-2 border-ink rounded-2xl p-3">
+            <div class="flex items-center justify-between text-xs sm:text-sm font-bold mb-1.5">
+              <span>NEIS 바이트 계산기 (한글 3B · 영문/공백 1B · 줄바꿈 2B)</span>
+              <span id="seteukByteLabel" class="font-display text-base text-ink">0 / 1,500 Byte</span>
+            </div>
+            <div class="w-full h-3 bg-white border-2 border-ink rounded-full overflow-hidden">
+              <div id="seteukByteBar" class="h-full bg-sky-500 transition-all duration-200" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div class="relative">
+            <textarea
+              id="seteukOutput"
+              rows="7"
+              placeholder="AI 초안을 생성하거나 선생님께서 직접 작성하신 교과 세특 문구를 입력하시면, 실시간으로 금지어와 실수 표현을 붉게 점검해 드립니다."
+              class="w-full p-4 rounded-2xl border-2 border-ink bg-white focus:outline-none focus:ring-2 focus:ring-sky-400 text-sm sm:text-base leading-relaxed resize-y"
+              oninput="handleLiveEditorChange('seteuk', 1500)"
+            ></textarea>
+            <div id="seteukLoader" class="hidden absolute inset-0 bg-white/90 rounded-2xl flex flex-col items-center justify-center gap-2 z-10 border-2 border-ink">
+              <div class="w-10 h-10 border-4 border-ink border-t-skyPouch rounded-full animate-spin"></div>
+              <p class="font-display text-base text-ink">2026 기재요령에 맞춰 안전하게 초안을 작성 중...</p>
+            </div>
+          </div>
+
+          <div data-editor-actions="seteuk"></div>
+
+          <div id="seteukCheckResult" class="rounded-2xl border-2 border-ink bg-cream p-4">
+            <p class="text-sm text-neutral-600">문구를 입력하거나 생성하면 실시간 금지어·오류 점검 결과가 여기에 표시됩니다.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <!-- TAB 2: 창체 특기사항 -->
+    <!-- ============================================================ -->
+    <section id="tab-changche" class="tab-panel hidden space-y-5">
+      <div class="pouch-card rounded-3xl bg-apricotPouch p-5 sm:p-6">
+        <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+          <div class="flex items-start gap-4">
+            <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-white pouch-card-sm shrink-0 flex items-center justify-center p-1">
+              <svg viewBox="0 0 100 100" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="8" y="8" width="84" height="84" rx="16" fill="#F79B60"/>
+                <path d="M74 44 C82 36, 86 28, 86 22" stroke="#F7D95B" stroke-width="6" stroke-linecap="round"/>
+                <path d="M74 44 C82 36, 86 28, 86 22" stroke="#222222" stroke-width="2.6" stroke-linecap="round"/>
+                <path d="M26 88 L26 42 C24 38, 16 36, 16 33 C16 30, 23 28, 28 24 C34 19, 44 20, 48 26 C54 35, 74 34, 76 50 L76 88 L67 88 L67 78 L36 78 L36 88 Z" fill="#F7D95B" stroke="#222222" stroke-width="3" stroke-linejoin="round"/>
+                <path d="M38 24 C43 24, 46 34, 42 40 C39 42, 35 38, 36 30 Z" fill="#222222"/>
+                <ellipse cx="16.5" cy="33" rx="3.5" ry="2.6" fill="#222222"/>
+                <circle cx="27" cy="28" r="5.5" fill="#FFFFFF" stroke="#222222" stroke-width="2.4"/>
+                <circle cx="26" cy="28" r="2" fill="#222222"/>
+                <circle cx="34" cy="27" r="5.5" fill="#FFFFFF" stroke="#222222" stroke-width="2.4"/>
+                <circle cx="33" cy="27" r="2" fill="#222222"/>
+                <circle cx="53" cy="58" r="7" fill="#FFFFFF" stroke="#222222" stroke-width="2"/>
+                <path d="M51 58 L48 59 L51 60" fill="#F79B60" stroke="#222222" stroke-width="1.5"/>
+                <circle cx="53" cy="56.5" r="1.2" fill="#222222"/>
+              </svg>
+            </div>
+            <div>
+              <span class="inline-block px-3 py-0.5 rounded-full bg-sunPouch border-2 border-ink font-display text-xs mb-1.5">
+                창의적 체험활동 상황 · 2026 전학년 이수시간 미기재
+              </span>
+              <h2 class="text-2xl sm:text-3xl font-display text-ink">창체 특기사항 초안 작성실</h2>
+              <div class="flex flex-wrap gap-2 mt-2.5">
+                <button type="button" data-sub="자율·자치활동" onclick="switchChangcheSub('자율·자치활동')" class="cc-sub-btn pouch-btn px-3.5 py-1.5 rounded-xl font-display text-sm bg-sunPouch">
+                  자율·자치활동 (1,500B)
+                </button>
+                <button type="button" data-sub="동아리활동" onclick="switchChangcheSub('동아리활동')" class="cc-sub-btn pouch-btn px-3.5 py-1.5 rounded-xl font-display text-sm bg-white">
+                  동아리활동 (1,500B)
+                </button>
+                <button type="button" data-sub="진로활동" onclick="switchChangcheSub('진로활동')" class="cc-sub-btn pouch-btn px-3.5 py-1.5 rounded-xl font-display text-sm bg-white">
+                  진로활동 (2,100B)
+                </button>
+              </div>
+            </div>
+          </div>
+          <button type="button" onclick="loadChangcheExample()" class="pouch-btn bg-white hover:bg-butterPouch px-4 py-2 rounded-xl font-display text-sm shrink-0">
+            ✨ 예시 메모 채우기
+          </button>
+        </div>
+
+        <div id="changcheCautionBox" class="mt-4 bg-red-50 border-2 border-red-500 rounded-2xl p-3.5 sm:p-4 text-sm"></div>
+      </div>
+
+      <!-- 자율·자치활동 10대 영역 문구 조합 은행 -->
+      <div id="jayulTemplateBankPanel" class="pouch-card rounded-3xl bg-white p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h3 class="font-display text-lg sm:text-xl text-ink">📚 자율·자치활동 10대 영역 안전한 문구 조합 은행</h3>
+              <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border-2 border-emerald-600 font-display text-xs">
+                기재요령 교정 완료 · 오탈자 제거
+              </span>
+            </div>
+            <p class="text-xs sm:text-sm text-neutral-700 mt-1">
+              기존 예시의 <strong class="text-red-600">~깨닫고 / ~다짐함 / ~생각함 / ~알게 됨 / ~이해함</strong>을 교사 관찰자 시점으로 모두 교정했습니다. 원하는 활동을 골라 <strong>메모에 여러 개 담아 AI로 풍성하게 연결</strong>해 보세요!
+            </p>
+          </div>
+          <button type="button" onclick="toggleJayulBank()" id="toggleJayulBankBtn" class="pouch-btn bg-sunPouch hover:bg-[#f5cf3d] px-3.5 py-1.5 rounded-xl font-display text-xs sm:text-sm shrink-0 self-start sm:self-center">
+            🔼 접기
+          </button>
+        </div>
+
+        <div id="jayulBankBody" class="space-y-3">
+          <div id="jayulBankCats" class="flex flex-wrap gap-1.5"></div>
+          <div id="jayulBankCards" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-5 pouch-card rounded-3xl bg-white p-5 space-y-4">
+          <h3 class="font-display text-xl flex items-center gap-2">
+            <span class="w-7 h-7 rounded-lg bg-sunPouch border-2 border-ink flex items-center justify-center text-sm">1</span>
+            <span id="ccFormTitle">자율·자치활동 정보 입력</span>
+          </h3>
+
+          <!-- 임원 재임기간 자동 삽입 도우미 (자율·자치활동 전용) -->
+          <div id="officerHelperBox" class="rounded-2xl border-2 border-ink bg-sunPouch/35 p-3.5 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-display text-sm sm:text-base text-ink">🎖️ 2026 임원 재임기간 자동 삽입 도우미</span>
+              <span class="px-2 py-0.5 rounded-full bg-red-100 text-red-700 border border-red-400 font-bold text-[11px]">필수 병기</span>
+            </div>
+
+            <div>
+              <label for="officerScope" class="block text-xs font-bold mb-1">임원 종류 선택 ('전교', '학년', '학급' 명시 필수)</label>
+              <select id="officerScope" class="w-full px-3 py-2 rounded-xl border-2 border-ink bg-white font-bold text-xs sm:text-sm">
+                <option value="학급 회장">학급 회장</option>
+                <option value="학급 부회장">학급 부회장</option>
+                <option value="전교 학생 회장">전교 학생 회장</option>
+                <option value="전교 학생 부회장">전교 학생 부회장</option>
+                <option value="학년 대표">학년 대표</option>
+              </select>
+            </div>
+
+            <div>
+              <div class="text-xs font-bold mb-1.5">학년·학기별 2026 기준 날짜 원클릭 삽입</div>
+              <div id="officerPresets" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5"></div>
+            </div>
+
+            <div class="bg-white border-2 border-ink rounded-xl p-2.5 space-y-2">
+              <div class="text-xs font-display text-ink">📅 예외 상황 직접 입력 (중도 사퇴·전입·재선출)</div>
+              <div class="grid grid-cols-2 gap-1.5">
+                <input id="customOfficerStart" type="date" value="2026-03-01" aria-label="재임 시작일" class="px-2 py-1.5 rounded-lg border-2 border-ink bg-cream text-xs font-bold" />
+                <input id="customOfficerEnd" type="date" value="2026-08-09" aria-label="재임 종료일" class="px-2 py-1.5 rounded-lg border-2 border-ink bg-cream text-xs font-bold" />
+              </div>
+              <button type="button" onclick="insertCustomOfficerTerm()" class="w-full pouch-btn bg-cream hover:bg-sunPouch py-1.5 rounded-lg font-display text-xs">
+                직접 날짜 형식 변환 후 삽입
+              </button>
+            </div>
+
+            <div id="officerExceptionBox" class="bg-red-50 border border-red-400 rounded-xl p-2.5 text-[11px] text-red-900 space-y-1 leading-relaxed">
+              <div class="font-bold text-red-700">⚠️ 임원 재임기간 예외 규정 4가지 (기재요령 p.78)</div>
+              <div>• <strong>예외 1:</strong> 학기 단위 선출은 학기 시작일~종료일, 월 단위 선출은 실제 활동기간 입력</div>
+              <div>• <strong>예외 2:</strong> 임기 도중 그만두는 경우 <strong class="text-red-700">실제 종료일까지</strong> 입력</div>
+              <div>• <strong>예외 3:</strong> 선거일 이전 전입생 선출 시 시작일은 <strong class="text-red-700">전입일</strong>로 입력</div>
+              <div>• <strong>예외 4:</strong> 학적변동 등으로 재선출된 신임 임원 시작일은 <strong class="text-red-700">재선출일</strong>로 입력 (전입생 등은 학교 여건에 따라 달리 정할 수 있음)</div>
+              <div class="pt-1 border-t border-red-300">• 원클릭 날짜는 용강중 2026학년도 학사일정 기준입니다. <strong class="text-red-700">학기 종료일·졸업일은 학교마다 다르므로</strong> 다른 학교는 직접 입력하세요. (1학기 점검 지적: 학교 기준과 다른 종료일 입력)</div>
+            </div>
+          </div>
+
+          <div>
+            <label class="block font-display text-sm mb-1.5">활동 유형 선택 (다중 선택)</label>
+            <div id="changcheChips" class="flex flex-wrap gap-2"></div>
+          </div>
+
+          <div>
+            <label for="changcheMemo" class="block font-display text-sm mb-1.5">학생 역할 및 관찰 메모 <span class="font-sans text-xs text-neutral-500">(학생 이름은 적지 마세요)</span></label>
+            <textarea
+              id="changcheMemo"
+              rows="5"
+              maxlength="3000"
+              placeholder="위 10대 영역 문구 은행에서 여러 활동을 담거나, 학생의 실제 역할과 참여 태도를 입력해 주세요."
+              class="w-full p-3.5 rounded-2xl border-2 border-ink bg-cream focus:outline-none focus:bg-white text-sm leading-relaxed resize-y"
+            ></textarea>
+          </div>
+
+          <div data-length-picker="changche"></div>
+
+          <button id="generateChangcheBtn" type="button" onclick="generateDraft('changche')" class="ai-btn w-full pouch-btn bg-apricotPouch hover:bg-[#f9aa75] text-ink font-display text-lg py-3 rounded-2xl flex items-center justify-center gap-2">
+            <span>🐾</span>
+            <span>AI 창체 특기사항 초안 생성하기</span>
+          </button>
+        </div>
+
+        <div class="lg:col-span-7 pouch-card rounded-3xl bg-white p-5 space-y-4">
+          <h3 class="font-display text-xl flex items-center gap-2">
+            <span class="w-7 h-7 rounded-lg bg-sunPouch border-2 border-ink flex items-center justify-center text-sm">2</span>
+            <span>초안 편집 &amp; 실시간 점검 (<span id="ccSubLimitName">자율·자치활동</span>)</span>
+          </h3>
+
+          <div class="bg-cream border-2 border-ink rounded-2xl p-3">
+            <div class="flex items-center justify-between text-xs sm:text-sm font-bold mb-1.5">
+              <span>NEIS 바이트 계산기</span>
+              <span id="changcheByteLabel" class="font-display text-base text-ink">0 / 1,500 Byte</span>
+            </div>
+            <div class="w-full h-3 bg-white border-2 border-ink rounded-full overflow-hidden">
+              <div id="changcheByteBar" class="h-full bg-orange-400 transition-all duration-200" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div class="relative">
+            <textarea
+              id="changcheOutput"
+              rows="7"
+              placeholder="AI 초안을 생성하거나 창체 특기사항 문구를 직접 입력하시면 실시간으로 금지어와 오류를 붉게 점검해 드립니다."
+              class="w-full p-4 rounded-2xl border-2 border-ink bg-white focus:outline-none focus:ring-2 focus:ring-orange-400 text-sm sm:text-base leading-relaxed resize-y"
+              oninput="handleLiveEditorChange('changche', getChangcheLimit())"
+            ></textarea>
+            <div id="changcheLoader" class="hidden absolute inset-0 bg-white/90 rounded-2xl flex flex-col items-center justify-center gap-2 z-10 border-2 border-ink">
+              <div class="w-10 h-10 border-4 border-ink border-t-apricotPouch rounded-full animate-spin"></div>
+              <p class="font-display text-base text-ink">창체 특기사항 초안을 풍성하게 연결 중...</p>
+            </div>
+          </div>
+
+          <div data-editor-actions="changche"></div>
+
+          <div id="changcheCheckResult" class="rounded-2xl border-2 border-ink bg-cream p-4">
+            <p class="text-sm text-neutral-600">문구를 입력하거나 생성하면 실시간 금지어·오류 점검 결과가 여기에 표시됩니다.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <!-- TAB 3: 행동특성 및 종합의견 -->
+    <!-- ============================================================ -->
+    <section id="tab-haengteuk" class="tab-panel hidden space-y-5">
+      <div class="pouch-card rounded-3xl bg-pinkPouch p-5 sm:p-6">
+        <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+          <div class="flex items-start gap-4">
+            <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-white pouch-card-sm shrink-0 flex items-center justify-center p-1">
+              <svg viewBox="0 0 100 100" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="8" y="8" width="84" height="84" rx="16" fill="#F3C6CE"/>
+                <path d="M24 88 L24 76 C18 72, 18 62, 23 56 C18 50, 20 40, 27 36 C25 28, 34 22, 44 24 C50 20, 62 22, 65 30 C74 30, 80 38, 76 47 C82 53, 81 64, 75 69 C78 75, 74 82, 68 83 L68 88 L59 88 L59 80 L35 80 L35 88 Z" fill="#FFFFFF" stroke="#222222" stroke-width="3" stroke-linejoin="round"/>
+                <ellipse cx="44" cy="24" rx="7" ry="4.5" transform="rotate(-20 44 24)" fill="#222222"/>
+                <ellipse cx="32" cy="26" rx="5.5" ry="3.8" transform="rotate(25 32 26)" fill="#222222"/>
+                <ellipse cx="21" cy="39" rx="3.2" ry="2.4" fill="#222222"/>
+                <circle cx="30" cy="34" r="5" fill="#FFFFFF" stroke="#222222" stroke-width="2.3"/>
+                <circle cx="29.5" cy="34" r="1.8" fill="#222222"/>
+                <circle cx="37" cy="34" r="5" fill="#FFFFFF" stroke="#222222" stroke-width="2.3"/>
+                <circle cx="36.5" cy="34" r="1.8" fill="#222222"/>
+                <circle cx="52" cy="60" r="7" fill="#F7D95B" stroke="#222222" stroke-width="2"/>
+                <path d="M46 60 L42 61 L46 62" fill="#F79B60" stroke="#222222" stroke-width="1.5"/>
+                <circle cx="50" cy="58.5" r="1.2" fill="#222222"/>
+              </svg>
+            </div>
+            <div>
+              <span class="inline-block px-3 py-0.5 rounded-full bg-white border-2 border-ink font-display text-xs mb-1.5">
+                행동특성 및 종합의견 · 최대 1,500 Byte · 담임교사 작성
+              </span>
+              <h2 class="text-2xl sm:text-3xl font-display text-ink">행동특성 및 종합의견 작성실</h2>
+              <p class="text-sm text-neutral-800 mt-1">
+                학년 동안 지속적으로 관찰한 학생의 성장, 인성, 잠재력을 교육적 관점에서 총체적으로 서술합니다.
+              </p>
+            </div>
+          </div>
+          <button type="button" onclick="loadHaengteukExample()" class="pouch-btn bg-white hover:bg-butterPouch px-4 py-2 rounded-xl font-display text-sm shrink-0">
+            ✨ 예시 메모 채우기
+          </button>
+        </div>
+
+        <div id="haengteukCautionBox" class="mt-4 bg-red-50 border-2 border-red-500 rounded-2xl p-3.5 sm:p-4 text-sm">
+          <div class="flex items-center gap-2 font-display text-red-700 text-base mb-2">
+            <span>🚨</span>
+            <span>행동특성 및 종합의견 핵심 붉은 주의사항</span>
+          </div>
+          <div class="flex flex-wrap gap-2 mb-2">
+            <span class="px-2.5 py-1 rounded-lg bg-red-600 text-white font-bold text-xs">장학금·기부·방과후·가정환경·구체적 상담내용 불가</span>
+            <span class="px-2.5 py-1 rounded-lg bg-red-600 text-white font-bold text-xs">부정적 행동특성 기재 시 나이스 누가기록 근거 필수</span>
+            <span class="px-2.5 py-1 rounded-lg bg-red-600 text-white font-bold text-xs">출결상황과 불일치 주의 (지각 0회인데 '지각이 잦음' X)</span>
+          </div>
+          <p class="text-red-800 text-xs sm:text-sm leading-relaxed">
+            • 다른 영역 내용을 종합해 적을 수 있으나 <strong>똑같은 문구 복사·붙여넣기는 금지</strong>됩니다. (예: 자율활동에 임원 임기를 적었다면 행특에는 임기 없이 다른 표현으로 서술)
+          </p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-5 pouch-card rounded-3xl bg-white p-5 space-y-4">
+          <h3 class="font-display text-xl flex items-center gap-2">
+            <span class="w-7 h-7 rounded-lg bg-pinkPouch border-2 border-ink flex items-center justify-center text-sm">1</span>
+            <span>학생 행동 특성 선택</span>
+          </h3>
+
+          <div id="haengteukChipsContainer" class="space-y-3"></div>
+
+          <div>
+            <label for="haengteukMemo" class="block font-display text-sm mb-1.5">구체적 일화 및 담임 관찰 메모 <span class="font-sans text-xs text-neutral-500">(학생 이름은 적지 마세요)</span></label>
+            <textarea
+              id="haengteukMemo"
+              rows="4"
+              maxlength="3000"
+              placeholder="예: 매일 아침 학급 환기와 칠판 정리를 자발적으로 맡아 학급 분위기를 쾌적하게 유지함. 학급 회의에서 소수 친구의 의견도 귀 기울여 들으며 갈등을 원만히 중재함."
+              class="w-full p-3.5 rounded-2xl border-2 border-ink bg-cream focus:outline-none focus:bg-white text-sm leading-relaxed resize-y"
+            ></textarea>
+          </div>
+
+          <div data-length-picker="haengteuk"></div>
+
+          <button id="generateHaengteukBtn" type="button" onclick="generateDraft('haengteuk')" class="ai-btn w-full pouch-btn bg-pinkPouch hover:bg-[#ebb1bc] text-ink font-display text-lg py-3 rounded-2xl flex items-center justify-center gap-2">
+            <span>🐾</span>
+            <span>AI 행동특성 및 종합의견 생성하기</span>
+          </button>
+        </div>
+
+        <div class="lg:col-span-7 pouch-card rounded-3xl bg-white p-5 space-y-4">
+          <h3 class="font-display text-xl flex items-center gap-2">
+            <span class="w-7 h-7 rounded-lg bg-pinkPouch border-2 border-ink flex items-center justify-center text-sm">2</span>
+            <span>초안 편집 &amp; 실시간 점검</span>
+          </h3>
+
+          <div class="bg-cream border-2 border-ink rounded-2xl p-3">
+            <div class="flex items-center justify-between text-xs sm:text-sm font-bold mb-1.5">
+              <span>NEIS 바이트 계산기</span>
+              <span id="haengteukByteLabel" class="font-display text-base text-ink">0 / 1,500 Byte</span>
+            </div>
+            <div class="w-full h-3 bg-white border-2 border-ink rounded-full overflow-hidden">
+              <div id="haengteukByteBar" class="h-full bg-pink-400 transition-all duration-200" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div class="relative">
+            <textarea
+              id="haengteukOutput"
+              rows="7"
+              placeholder="AI 초안을 생성하거나 행동특성 및 종합의견을 입력하시면 실시간으로 금지어와 오류를 붉게 점검해 드립니다."
+              class="w-full p-4 rounded-2xl border-2 border-ink bg-white focus:outline-none focus:ring-2 focus:ring-pink-400 text-sm sm:text-base leading-relaxed resize-y"
+              oninput="handleLiveEditorChange('haengteuk', 1500)"
+            ></textarea>
+            <div id="haengteukLoader" class="hidden absolute inset-0 bg-white/90 rounded-2xl flex flex-col items-center justify-center gap-2 z-10 border-2 border-ink">
+              <div class="w-10 h-10 border-4 border-ink border-t-pinkPouch rounded-full animate-spin"></div>
+              <p class="font-display text-base text-ink">행동특성 및 종합의견 초안을 작성 중...</p>
+            </div>
+          </div>
+
+          <div data-editor-actions="haengteuk"></div>
+
+          <div id="haengteukCheckResult" class="rounded-2xl border-2 border-ink bg-cream p-4">
+            <p class="text-sm text-neutral-600">문구를 입력하거나 생성하면 실시간 금지어·오류 점검 결과가 여기에 표시됩니다.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <!-- TAB 4: 금지어·오류 자동 점검기 -->
+    <!-- ============================================================ -->
+    <section id="tab-checker" class="tab-panel hidden space-y-5">
+      <div class="pouch-card rounded-3xl dalmatian-bg p-5 sm:p-6">
+        <div class="bg-white/95 border-2 border-ink rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+          <div class="flex items-start gap-4">
+            <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-mintPouch pouch-card-sm shrink-0 flex items-center justify-center p-1">
+              <svg viewBox="0 0 100 100" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="8" y="8" width="84" height="84" rx="16" fill="#CCE2B9"/>
+                <path d="M74 44 C82 38, 86 30, 82 24" stroke="#FFFFFF" stroke-width="5.5" stroke-linecap="round"/>
+                <path d="M74 44 C82 38, 86 30, 82 24" stroke="#222222" stroke-width="2.5" stroke-linecap="round"/>
+                <path d="M25 88 L25 40 C20 39, 15 36, 15 33 C15 30, 22 28, 28 24 C34 19, 44 21, 46 28 C50 38, 72 36, 75 48 L75 88 L66 88 L66 78 L35 78 L35 88 Z" fill="#FFFFFF" stroke="#222222" stroke-width="3" stroke-linejoin="round"/>
+                <circle cx="38" cy="48" r="3.5" fill="#222222"/>
+                <circle cx="56" cy="46" r="4" fill="#222222"/>
+                <circle cx="67" cy="56" r="3" fill="#222222"/>
+                <circle cx="32" cy="66" r="3.2" fill="#222222"/>
+                <circle cx="63" cy="70" r="3.8" fill="#222222"/>
+                <circle cx="48" cy="69" r="2.6" fill="#222222"/>
+                <path d="M38 25 C43 26, 44 35, 39 39 C36 40, 34 34, 36 28 Z" fill="#222222"/>
+                <ellipse cx="16" cy="33" rx="3.2" ry="2.4" fill="#222222"/>
+                <circle cx="27" cy="28" r="5" fill="#FFFFFF" stroke="#222222" stroke-width="2.3"/>
+                <circle cx="26.5" cy="28" r="1.8" fill="#222222"/>
+                <circle cx="34" cy="28" r="5" fill="#FFFFFF" stroke="#222222" stroke-width="2.3"/>
+                <circle cx="33.5" cy="28" r="1.8" fill="#222222"/>
+              </svg>
+            </div>
+            <div>
+              <span class="inline-block px-3 py-0.5 rounded-full bg-red-100 text-red-700 border-2 border-red-500 font-display text-xs mb-1.5">
+                1학기 최다 수정 실수 &amp; 2026 기재 금지어 정밀 스캐너
+              </span>
+              <h2 class="text-2xl sm:text-3xl font-display text-ink">금지어·오류 자동 점검기</h2>
+              <p class="text-sm text-neutral-700 mt-1">
+                작성하신 세특·창체·행특 문구를 붙여넣으면 <strong class="text-red-600">실수하기 쉬운 표현을 붉게 강조</strong>하고 안전한 대체 표현을 제안합니다. 점검은 내 컴퓨터 안에서만 이루어집니다.
+              </p>
+            </div>
+          </div>
+
+          <button type="button" onclick="loadCheckerTestExample()" class="pouch-btn bg-red-50 hover:bg-red-100 text-red-700 px-4 py-2 rounded-xl font-display text-sm shrink-0">
+            🧪 실수 가득 예시 문장 테스트
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-6 pouch-card rounded-3xl bg-white p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="font-display text-xl">점검할 문구 입력</h3>
+            <select id="checkerLimitSelect" onchange="runStandaloneChecker()" aria-label="점검할 영역" class="px-3 py-1.5 rounded-xl border-2 border-ink bg-cream font-bold text-xs">
+              <option value="교과 세특" data-limit="1500">교과 세특 (1,500B)</option>
+              <option value="자율·자치활동" data-limit="1500">자율·자치활동 (1,500B)</option>
+              <option value="동아리활동" data-limit="1500">동아리활동 (1,500B)</option>
+              <option value="진로활동" data-limit="2100">진로활동 (2,100B)</option>
+              <option value="행동특성 및 종합의견" data-limit="1500">행동특성 및 종합의견 (1,500B)</option>
+              <option value="자율동아리 소개" data-limit="90">자율동아리 소개 (30자 / 90B)</option>
+            </select>
+          </div>
+
+          <div class="bg-cream border-2 border-ink rounded-2xl p-3">
+            <div class="flex items-center justify-between text-xs sm:text-sm font-bold mb-1">
+              <span>실시간 바이트 수</span>
+              <span id="checkerByteLabel" class="font-display text-base">0 / 1,500 Byte</span>
+            </div>
+            <div class="w-full h-2.5 bg-white border-2 border-ink rounded-full overflow-hidden">
+              <div id="checkerByteBar" class="h-full bg-emerald-500 transition-all" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div class="relative">
+            <textarea
+              id="checkerInput"
+              rows="9"
+              placeholder="점검하고 싶은 생기부 문장을 여기에 붙여넣어 주세요. 입력하는 즉시 실시간으로 오류 유형을 붉게 표시합니다."
+              class="w-full p-4 rounded-2xl border-2 border-ink bg-cream focus:outline-none focus:bg-white text-sm sm:text-base leading-relaxed resize-y"
+              oninput="runStandaloneChecker()"
+            ></textarea>
+            <div id="checkerLoader" class="hidden absolute inset-0 bg-white/90 rounded-2xl flex flex-col items-center justify-center gap-2 z-10 border-2 border-ink">
+              <div class="w-10 h-10 border-4 border-ink border-t-mintPouch rounded-full animate-spin"></div>
+              <p class="font-display text-base text-ink">AI가 붉은 오류를 모두 안전하게 교정하는 중...</p>
+            </div>
+          </div>
+
+          <div data-editor-actions="checker"></div>
+        </div>
+
+        <div class="lg:col-span-6 pouch-card rounded-3xl bg-white p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-display text-xl">실시간 붉은 강조 진단 결과</h3>
+            <span id="checkerSummaryBadge" class="px-3 py-1 rounded-full border-2 border-ink bg-cream font-display text-xs">대기 중</span>
+          </div>
+
+          <div class="rounded-2xl border-2 border-ink bg-cream p-4 min-h-[120px] max-h-[240px] overflow-y-auto text-sm sm:text-base leading-loose whitespace-pre-wrap break-words" id="checkerPreviewBox">
+            <span class="text-neutral-500">왼쪽에 문구를 입력하면 문제가 되는 표현이 붉은 하이라이트로 표시됩니다.</span>
+          </div>
+
+          <div id="checkerFindingsList" class="space-y-2.5 max-h-[360px] overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <!-- TAB 5: 내 북마크 보관함 -->
+    <!-- ============================================================ -->
+    <section id="tab-bookmarks" class="tab-panel hidden space-y-5">
+      <div class="pouch-card rounded-3xl bg-butterPouch p-5 sm:p-6">
+        <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+          <div>
+            <span class="inline-block px-3 py-0.5 rounded-full bg-white border-2 border-ink font-display text-xs mb-1.5">
+              이 브라우저에만 저장 · JSON 백업/복원 지원
+            </span>
+            <h2 class="text-2xl sm:text-3xl font-display text-ink">⭐ 내 북마크 보관함</h2>
+            <p class="text-sm text-neutral-800 mt-1">
+              자주 쓰는 표현이나 잘 다듬어 둔 생기부 문구를 영역별로 저장해 두고 필요할 때 꺼내 쓰세요.
+            </p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="openSaveBookmarkModal(activeBmFilter === '전체' ? '교과 세특' : activeBmFilter, null)" class="pouch-btn bg-white hover:bg-skyPouch px-4 py-2 rounded-xl font-display text-sm">
+              ➕ 새 문구 직접 추가
+            </button>
+            <button type="button" onclick="exportBookmarks()" class="pouch-btn bg-white hover:bg-mintPouch px-3.5 py-2 rounded-xl font-display text-sm">
+              📤 백업(JSON)
+            </button>
+            <label class="pouch-btn bg-white hover:bg-pinkPouch px-3.5 py-2 rounded-xl font-display text-sm cursor-pointer">
+              📥 불러오기
+              <input type="file" id="importBookmarksInput" accept=".json" class="hidden" onchange="importBookmarks(event)" />
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- 영역별 필터 · 검색 · 정렬 -->
+      <div class="pouch-card rounded-2xl bg-white p-4 space-y-3">
+        <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+          <div>
+            <div class="font-display text-sm mb-1.5">영역별로 보기</div>
+            <div id="bookmarkFilterBtns" class="flex flex-wrap gap-1.5" role="group" aria-label="북마크 영역 필터"></div>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-2 md:self-end">
+            <div class="relative w-full sm:w-64">
+              <input
+                id="bookmarkSearchInput"
+                type="text"
+                placeholder="제목, 메모, 문구 검색..."
+                aria-label="북마크 검색"
+                oninput="renderBookmarks()"
+                class="w-full pl-9 pr-3 py-2 rounded-xl border-2 border-ink bg-cream focus:outline-none focus:bg-white text-sm"
+              />
+              <span class="absolute left-3 top-2.5 text-sm">🔍</span>
+            </div>
+            <select id="bookmarkSortSelect" onchange="renderBookmarks()" aria-label="북마크 정렬" class="px-3 py-2 rounded-xl border-2 border-ink bg-cream font-bold text-xs">
+              <option value="newest">최근 저장순</option>
+              <option value="oldest">오래된 순</option>
+              <option value="title">제목순</option>
+            </select>
+          </div>
+        </div>
+        <p id="bookmarkResultSummary" class="text-xs text-neutral-600"></p>
+      </div>
+
+      <div id="bookmarksGrid" class="space-y-6"></div>
+    </section>
+
+  </main>
+
+  <!-- ==================== FOOTER ==================== -->
+  <footer class="mt-8 border-t-2 border-ink bg-white py-5 px-4 text-center text-xs sm:text-sm text-neutral-600">
+    <p class="font-display text-ink text-sm">생기부 메이트 2026</p>
+    <p class="mt-1">
+      ※ 2026학년도 학교생활기록부 기재요령에 따라 <strong class="text-red-600">AI가 생성한 초안은 반드시 교사가 직접 관찰·평가한 내용으로 수정·검토</strong>한 뒤 나이스에 입력해 주세요.
+    </p>
+    <p class="mt-1 text-neutral-500">
+      입력한 메모와 문구는 초안 작성 요청 때만 AI(Claude)로 전송되며 서버에 저장하지 않습니다. 학생 이름·주민번호 등 개인정보는 입력하지 마세요.
+    </p>
+  </footer>
+
+  <!-- ==================== MODAL 1: 핵심 주의사항 & 기준표 ==================== -->
+  <div id="guideModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="guideModalTitle">
+    <div class="pouch-card bg-cream rounded-3xl max-w-4xl w-full max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="bg-red-50 border-b-2 border-ink px-5 py-4 flex items-center justify-between gap-3">
+        <div>
+          <h3 id="guideModalTitle" class="font-display text-xl sm:text-2xl text-red-700 flex items-center gap-2">
+            <span>🚨</span>
+            <span>2026 학교생활기록부 핵심 주의사항 &amp; 헷갈리는 기준표</span>
+          </h3>
+          <p class="text-xs text-red-800 mt-0.5">2026 하반기 학생부 업무 담당자 연수 및 기재요령 전달 연수자료(2차) 핵심 정리</p>
+        </div>
+        <button type="button" onclick="closeModal('guideModal')" class="pouch-btn bg-white px-3 py-1.5 rounded-xl font-display text-sm shrink-0">✕ 닫기</button>
+      </div>
+
+      <div id="guideModalBody" class="p-5 overflow-y-auto space-y-5 text-sm"></div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 2: 북마크 저장 / 수정 ==================== -->
+  <div id="bookmarkModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="bookmarkModalTitle">
+    <div class="pouch-card bg-cream rounded-3xl max-w-lg w-full overflow-hidden">
+      <div class="bg-butterPouch border-b-2 border-ink px-5 py-3.5 flex items-center justify-between">
+        <h3 id="bookmarkModalTitle" class="font-display text-xl text-ink">⭐ 북마크 저장하기</h3>
+        <button type="button" onclick="closeModal('bookmarkModal')" class="pouch-btn bg-white px-2.5 py-1 rounded-xl font-display text-xs" aria-label="닫기">✕</button>
+      </div>
+      <div class="p-5 space-y-3.5">
+        <input type="hidden" id="bmEditId" />
+        <div>
+          <label for="bmCategory" class="block font-display text-sm mb-1">영역</label>
+          <select id="bmCategory" class="w-full px-3 py-2 rounded-xl border-2 border-ink bg-white font-bold text-sm">
+            <option value="교과 세특">교과 세특</option>
+            <option value="자율·자치활동">자율·자치활동</option>
+            <option value="동아리활동">동아리활동</option>
+            <option value="진로활동">진로활동</option>
+            <option value="행동특성 및 종합의견">행동특성 및 종합의견</option>
+          </select>
+        </div>
+        <div>
+          <label for="bmTitle" class="block font-display text-sm mb-1">제목 / 메모 (검색용)</label>
+          <input id="bmTitle" type="text" maxlength="80" placeholder="예: 국어 발표 우수 / 학급 회장 리더십 표현" class="w-full px-3 py-2 rounded-xl border-2 border-ink bg-white text-sm" />
+        </div>
+        <div>
+          <label for="bmContent" class="block font-display text-sm mb-1">저장할 문구</label>
+          <textarea id="bmContent" rows="5" placeholder="저장하고 싶은 생기부 문구를 입력해 주세요." class="w-full p-3 rounded-xl border-2 border-ink bg-white text-sm leading-relaxed"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('bookmarkModal')" class="pouch-btn bg-white px-4 py-2 rounded-xl font-display text-sm">취소</button>
+          <button type="button" onclick="saveBookmarkFromModal()" class="pouch-btn bg-butterPouch hover:bg-[#f9df7b] px-5 py-2 rounded-xl font-display text-sm">저장하기</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 3: 삭제 확인 ==================== -->
+  <div id="deleteConfirmModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
+    <div class="pouch-card bg-white rounded-3xl max-w-sm w-full p-5 space-y-4 text-center">
+      <div class="text-3xl">🗑️</div>
+      <h3 class="font-display text-xl text-ink">이 북마크를 삭제할까요?</h3>
+      <p class="text-sm text-neutral-600">삭제된 북마크는 되돌릴 수 없습니다.</p>
+      <input type="hidden" id="deleteTargetId" />
+      <div class="flex justify-center gap-2 pt-1">
+        <button type="button" onclick="closeModal('deleteConfirmModal')" class="pouch-btn bg-white px-5 py-2 rounded-xl font-display text-sm">취소</button>
+        <button type="button" onclick="confirmDeleteBookmark()" class="pouch-btn bg-red-500 text-white px-5 py-2 rounded-xl font-display text-sm">삭제하기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 4: 설정 (접근 코드) ==================== -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+    <div class="pouch-card bg-cream rounded-3xl max-w-md w-full overflow-hidden">
+      <div class="bg-skyPouch border-b-2 border-ink px-5 py-3.5 flex items-center justify-between">
+        <h3 id="settingsModalTitle" class="font-display text-xl text-ink">⚙ AI 사용 설정</h3>
+        <button type="button" onclick="closeModal('settingsModal')" class="pouch-btn bg-white px-2.5 py-1 rounded-xl font-display text-xs" aria-label="닫기">✕</button>
+      </div>
+      <div class="p-5 space-y-3.5">
+        <p id="settingsStatusText" class="text-sm text-neutral-700"></p>
+        <div>
+          <label for="accessCodeInput" class="block font-display text-sm mb-1">접근 코드</label>
+          <input id="accessCodeInput" type="text" autocomplete="off" maxlength="60" placeholder="운영 선생님께 받은 코드를 입력하세요" class="w-full px-3 py-2 rounded-xl border-2 border-ink bg-white text-sm" />
+          <p class="text-xs text-neutral-500 mt-1">코드는 이 브라우저에만 저장됩니다. 금지어 점검·북마크는 코드 없이도 쓸 수 있습니다.</p>
+        </div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" onclick="closeModal('settingsModal')" class="pouch-btn bg-white px-4 py-2 rounded-xl font-display text-sm">닫기</button>
+          <button type="button" onclick="saveSettings()" class="pouch-btn bg-skyPouch hover:bg-[#b5daf2] px-5 py-2 rounded-xl font-display text-sm">저장</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none" role="status" aria-live="polite"></div>
+
+  <script src="config.js"></script>
+  <script src="rules.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

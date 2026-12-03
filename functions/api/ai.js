@@ -1,0 +1,347 @@
+// Cloudflare Pages Function: /api/ai
+// 운영자의 Claude API 키를 서버에만 두고, 정해진 작업(초안 작성·안전 다듬기·분량 맞추기·수정 요청)만 대신 호출한다.
+// 브라우저가 프롬프트 전체를 보내는 방식이 아니므로 범용 프록시로 악용될 수 없다.
+// 응답은 한 줄에 JSON 하나씩(NDJSON)으로 흘려보낸다: {"t":"글자"} … {"done":true} 또는 {"error":"…"}
+
+import Anthropic from "@anthropic-ai/sdk";
+import { SYSTEM_PROMPT } from "../../server/guideline.js";
+
+const DEFAULT_MODEL = "claude-opus-5-5";
+const DEFAULT_EFFORT = "low"; // 짧은 글쓰기 작업이라 low로도 충분하고 응답이 빠르다
+const FALLBACK_BETA = "server-side-fallback-2026-07-01";
+// 서버 측 거절 대체(fallbacks: "default")를 지원하는 모델
+const FALLBACK_MODELS = new Set([
+  "claude-fable-5-2", "claude-fable-5-1", "claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5",
+]);
+
+const LIMITS = { memo: 3000, text: 6000, instruction: 500, subject: 40, keyword: 30, keywords: 12 };
+const AREAS = {
+  seteuk: { label: "교과 세부능력 및 특기사항", maxBytes: 1500 },
+  "자율·자치활동": { label: "창의적 체험활동 자율·자치활동 특기사항", maxBytes: 1500 },
+  "동아리활동": { label: "창의적 체험활동 동아리활동 특기사항", maxBytes: 1500 },
+  "진로활동": { label: "창의적 체험활동 진로활동 특기사항", maxBytes: 2100 },
+  haengteuk: { label: "행동특성 및 종합의견", maxBytes: 1500 },
+};
+const LENGTH_RATIO = { short: 0.45, normal: 0.65, full: 0.88 };
+
+// ---------------------------------------------------------------------------
+// 이용 제한 (메모리 기반, 인스턴스별 최선 노력). 같은 학교는 공인 IP가 하나일 수 있어
+// IP 한도는 넉넉히, 브라우저(클라이언트 ID)별 한도는 촘촘히 둔다.
+// ---------------------------------------------------------------------------
+const WINDOW_MS = 60_000;
+const hits = new Map();
+function allow(key, max) {
+  const now = Date.now();
+  const list = (hits.get(key) || []).filter((t) => now - t < WINDOW_MS);
+  if (list.length >= max) {
+    hits.set(key, list);
+    return false;
+  }
+  list.push(now);
+  hits.set(key, list);
+  if (hits.size > 5000) {
+    for (const [k, v] of hits) if (!v.some((t) => now - t < WINDOW_MS)) hits.delete(k);
+  }
+  return true;
+}
+
+// ---------------------------------------------------------------------------
+// 공통 도우미
+// ---------------------------------------------------------------------------
+function corsHeaders(request, env) {
+  const origin = request.headers.get("origin");
+  if (!origin) return {};
+  const allowed = (env.ALLOWED_ORIGINS || "").split(",").map((s) => s.trim()).filter(Boolean);
+  if (!allowed.includes(origin)) return {};
+  return {
+    "access-control-allow-origin": origin,
+    "access-control-allow-headers": "content-type, x-access-code, x-client-id",
+    "access-control-allow-methods": "GET, POST, OPTIONS",
+    "access-control-max-age": "86400",
+    vary: "origin",
+  };
+}
+
+function originAllowed(request, env) {
+  const origin = request.headers.get("origin");
+  if (!origin) return true; // 같은 출처의 GET 등
+  if (origin === new URL(request.url).origin) return true;
+  return Object.keys(corsHeaders(request, env)).length > 0;
+}
+
+function json(status, body, extra = {}) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...extra },
+  });
+}
+
+function str(v, max) {
+  if (typeof v !== "string") return "";
+  const s = v.trim();
+  return s.length > max ? s.slice(0, max) : s;
+}
+
+function accessCodes(env) {
+  return (env.ACCESS_CODES || "").split(",").map((s) => s.trim()).filter(Boolean);
+}
+
+function checkAccess(request, env) {
+  const codes = accessCodes(env);
+  if (codes.length === 0) return true; // 미설정 시 공개 (운영 시 설정 권장)
+  return codes.includes((request.headers.get("x-access-code") || "").trim());
+}
+
+function targetChars(maxBytes, length) {
+  const ratio = LENGTH_RATIO[length] || LENGTH_RATIO.normal;
+  return Math.round((maxBytes / 3) * ratio / 10) * 10; // 한글 1자 = 3바이트
+}
+
+// ---------------------------------------------------------------------------
+// 작업별 사용자 프롬프트
+// ---------------------------------------------------------------------------
+function buildPrompt(body) {
+  const action = body.action;
+
+  if (action === "draft") {
+    const area = AREAS[body.area];
+    if (!area) return { error: "알 수 없는 영역입니다." };
+    const memo = str(body.memo, LIMITS.memo);
+    const keywords = (Array.isArray(body.keywords) ? body.keywords : [])
+      .slice(0, LIMITS.keywords).map((k) => str(k, LIMITS.keyword)).filter(Boolean);
+    if (!memo && keywords.length === 0) return { error: "관찰 메모나 키워드를 입력해 주세요." };
+    const chars = targetChars(area.maxBytes, body.length);
+    const versions = body.area === "seteuk" && Number(body.versions) === 3 ? 3 : 1;
+    const subject = str(body.subject, LIMITS.subject);
+
+    const lines = [];
+    if (body.area === "seteuk") {
+      lines.push(`중학교 '${subject || "교과"}' 과목의 ${area.label} 초안을 작성해 주세요.`);
+    } else {
+      lines.push(`중학교 ${area.label} 초안을 작성해 주세요.`);
+    }
+    if (versions === 3) {
+      lines.push(
+        `서로 다른 관점으로 3가지 버전을 써 주세요. 1번은 탐구·과정 중심, 2번은 발표·협업 중심, 3번은 성장·잠재력 중심입니다.`,
+        `각 버전은 공백 포함 ${chars}자 안팎의 한 문단이고, 버전 사이에는 "===버전구분===" 한 줄만 넣습니다. 번호나 제목은 붙이지 않습니다.`
+      );
+    } else {
+      lines.push(`공백 포함 ${chars}자 안팎의 한 문단으로 쓰고, 어떤 경우에도 NEIS 기준 ${area.maxBytes}바이트(한글 1자 3바이트)를 넘기지 않습니다.`);
+    }
+    if (body.area === "자율·자치활동") {
+      lines.push(
+        "메모에 여러 교육·자치 활동이 담겨 있으면 나열식으로 끊지 말고, 학생의 참여 태도와 역할이 드러나도록 자연스럽게 이어 주세요.",
+        "메모에 '학급 회장(2026.03.01.-2026.08.09.)'처럼 임원 재임기간 괄호 표기가 있으면 글자 하나 바꾸지 말고 그대로 옮기고, 그 밖의 날짜는 넣지 않습니다."
+      );
+    } else if (body.area === "동아리활동") {
+      lines.push("메모가 '(동아리명)'으로 시작하면 그 표기를 그대로 맨 앞에 둡니다.");
+    } else if (body.area === "haengteuk") {
+      lines.push("담임교사가 한 해 동안 지켜본 모습을 종합하는 따뜻한 어조로 쓰되, 임원 재임기간 날짜는 넣지 않고 다른 영역 문구를 옮겨 적은 느낌이 나지 않게 합니다.");
+    }
+    lines.push(
+      "",
+      `[선택한 키워드] ${keywords.join(", ") || "없음"}`,
+      `[교사 관찰 메모]`,
+      memo || "(메모 없음 — 선택한 키워드 범위 안에서만, 특정 활동을 지어내지 말고 학교생활 전반의 모습을 일반적으로 서술)"
+    );
+    return { prompt: lines.join("\n") };
+  }
+
+  const text = str(body.text, LIMITS.text);
+  if (!text) return { error: "다듬을 문구가 비어 있습니다." };
+  const maxBytes = [90, 1500, 2100].includes(Number(body.maxBytes)) ? Number(body.maxBytes) : 1500;
+
+  if (action === "polish") {
+    return {
+      prompt: [
+        "아래 학교생활기록부 문구를 기재요령에 맞게 교정해 주세요.",
+        "기재 금지 내용은 삭제하거나 학교 정규교육과정 안의 활동으로 일반화하고, 학생이 쓴 듯한 표현·과거형·서술형 어미·추측 표현·특수문자는 교사 관찰자 시점의 현재형 명사형 문장으로 바꿉니다.",
+        "문제가 없는 부분의 사실과 표현은 그대로 두고, 원문에 없던 활동이나 성과를 더하지 않습니다. 임원 재임기간 괄호 표기는 물결표만 붙임표로 바꾸고 유지합니다.",
+        `결과는 NEIS 기준 ${maxBytes}바이트 이내여야 합니다.`,
+        "",
+        "[원문]",
+        text,
+      ].join("\n"),
+    };
+  }
+
+  if (action === "fit") {
+    const chars = Math.floor((maxBytes / 3) * 0.95 / 10) * 10;
+    return {
+      prompt: [
+        `아래 학교생활기록부 문구가 NEIS 글자 수 제한을 넘습니다. 공백 포함 ${chars}자 이내(NEIS 기준 ${maxBytes}바이트 이내)로 줄여 주세요.`,
+        "학생의 구체적 행동과 개별 특성이 드러나는 부분을 우선 남기고, 중복되거나 일반적인 수식어부터 덜어 냅니다. 새로운 내용을 더하지 않고, 임원 재임기간 괄호 표기는 그대로 둡니다.",
+        "",
+        "[원문]",
+        text,
+      ].join("\n"),
+    };
+  }
+
+  if (action === "refine") {
+    const instruction = str(body.instruction, LIMITS.instruction);
+    if (!instruction) return { error: "수정 요청 내용을 입력해 주세요." };
+    return {
+      prompt: [
+        "아래 학교생활기록부 문구를 교사의 수정 요청에 맞게 고쳐 주세요.",
+        "수정 요청은 문체·분량·강조점·구성을 바꾸는 데에만 따르고, 기재요령에 어긋나는 내용을 넣으라는 요청이면 그 부분은 반영하지 않습니다. 요청에 새 사실이 적혀 있으면 그 사실만 반영하고 그 밖의 활동은 지어내지 않습니다.",
+        `결과는 NEIS 기준 ${maxBytes}바이트 이내여야 합니다.`,
+        "",
+        "[수정 요청]",
+        instruction,
+        "",
+        "[현재 문구]",
+        text,
+      ].join("\n"),
+    };
+  }
+
+  return { error: "알 수 없는 작업입니다." };
+}
+
+// ---------------------------------------------------------------------------
+// Claude 호출 (스트리밍)
+// ---------------------------------------------------------------------------
+function describeError(error) {
+  if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) {
+    return { message: "서버의 Claude API 키 설정에 문제가 있습니다. 운영자에게 알려 주세요.", retryable: false };
+  }
+  if (error instanceof Anthropic.RateLimitError) {
+    return { message: "지금 이용하는 선생님이 많습니다. 잠시 후 자동으로 다시 시도합니다.", retryable: true };
+  }
+  if (error instanceof Anthropic.BadRequestError) {
+    return { message: "AI 요청 형식 오류입니다. 운영자에게 알려 주세요.", retryable: false };
+  }
+  if (error instanceof Anthropic.APIConnectionError) {
+    return { message: "AI 서버 연결이 불안정합니다. 잠시 후 다시 시도합니다.", retryable: true };
+  }
+  if (error instanceof Anthropic.APIError) {
+    const busy = error.status === 529 || error.status >= 500;
+    return {
+      message: busy ? "AI 서버가 혼잡합니다. 잠시 후 다시 시도합니다." : `AI 오류가 발생했습니다. (${error.status})`,
+      retryable: busy,
+    };
+  }
+  return { message: "AI 응답 중 오류가 발생했습니다.", retryable: true };
+}
+
+function openStream(client, env, prompt, signal, useFallback) {
+  const model = env.MODEL || DEFAULT_MODEL;
+  const params = {
+    model,
+    max_tokens: 8000,
+    system: [{ type: "text", text: SYSTEM_PROMPT, cache_control: { type: "ephemeral" } }],
+    output_config: { effort: env.EFFORT || DEFAULT_EFFORT },
+    messages: [{ role: "user", content: prompt }],
+  };
+  if (useFallback && FALLBACK_MODELS.has(model)) {
+    // 안전 분류기가 요청을 거절하면 같은 호출 안에서 대체 모델이 이어서 답한다.
+    return client.beta.messages.stream({ ...params, betas: [FALLBACK_BETA], fallbacks: "default" }, { signal });
+  }
+  return client.messages.stream(params, { signal });
+}
+
+function streamResponse(client, env, prompt, request, headers) {
+  const encoder = new TextEncoder();
+  const body = new ReadableStream({
+    async start(controller) {
+      const send = (obj) => controller.enqueue(encoder.encode(JSON.stringify(obj) + "\n"));
+      let sentText = false;
+
+      const pump = async (useFallback) => {
+        const stream = openStream(client, env, prompt, request.signal, useFallback);
+        for await (const event of stream) {
+          if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
+            sentText = true;
+            send({ t: event.delta.text });
+          }
+        }
+        return stream.finalMessage();
+      };
+
+      try {
+        let final;
+        try {
+          final = await pump(true);
+        } catch (error) {
+          // 대체 모델 옵션(베타)을 계정·모델이 받지 않는 경우에 한해, 옵션 없이 한 번 더 시도한다.
+          if (error instanceof Anthropic.BadRequestError && !sentText) {
+            console.warn("fallbacks 옵션 없이 재시도:", error.message);
+            final = await pump(false);
+          } else {
+            throw error;
+          }
+        }
+        if (final.stop_reason === "refusal") {
+          send({ error: "AI가 이 요청에는 답하지 않았습니다. 메모 내용을 바꿔 다시 시도해 주세요.", retryable: false });
+        } else {
+          send({ done: true, truncated: final.stop_reason === "max_tokens" });
+        }
+      } catch (error) {
+        if (!request.signal.aborted) {
+          console.error("Claude 호출 실패:", error?.status, error?.message);
+          const info = describeError(error);
+          send({ error: info.message, retryable: info.retryable });
+        }
+      } finally {
+        controller.close();
+      }
+    },
+  });
+
+  return new Response(body, {
+    status: 200,
+    headers: {
+      "content-type": "application/x-ndjson; charset=utf-8",
+      "cache-control": "no-store, no-transform",
+      "x-accel-buffering": "no",
+      ...headers,
+    },
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 라우트
+// ---------------------------------------------------------------------------
+export async function onRequestOptions({ request, env }) {
+  return new Response(null, { status: 204, headers: corsHeaders(request, env) });
+}
+
+// 사이트가 AI 서버 연결 여부와 접근 코드 필요 여부를 확인하는 용도
+export async function onRequestGet({ request, env }) {
+  return json(
+    200,
+    { ok: Boolean(env.ANTHROPIC_API_KEY), codeRequired: accessCodes(env).length > 0 },
+    corsHeaders(request, env)
+  );
+}
+
+export async function onRequestPost({ request, env }) {
+  const cors = corsHeaders(request, env);
+  if (!originAllowed(request, env)) return json(403, { error: "허용되지 않은 출처입니다." });
+  if (!env.ANTHROPIC_API_KEY) return json(503, { error: "서버에 Claude API 키가 설정되지 않았습니다. 운영자에게 알려 주세요." }, cors);
+  if (!checkAccess(request, env)) return json(401, { error: "접근 코드가 올바르지 않습니다." }, cors);
+
+  const ip = request.headers.get("cf-connecting-ip") || "unknown";
+  const clientId = str(request.headers.get("x-client-id") || "", 64) || "anon";
+  const perClient = Number(env.RATE_PER_CLIENT) || 12;
+  const perIp = Number(env.RATE_PER_IP) || 240;
+  if (!allow(`c:${ip}:${clientId}`, perClient) || !allow(`ip:${ip}`, perIp)) {
+    return json(429, { error: "요청이 너무 잦습니다. 1분쯤 뒤에 다시 시도해 주세요." }, { ...cors, "retry-after": "30" });
+  }
+
+  let body;
+  try {
+    const raw = await request.text();
+    if (raw.length > 40_000) return json(413, { error: "입력이 너무 깁니다." }, cors);
+    body = JSON.parse(raw);
+  } catch {
+    return json(400, { error: "요청 형식이 올바르지 않습니다." }, cors);
+  }
+
+  const { prompt, error } = buildPrompt(body || {});
+  if (error) return json(400, { error }, cors);
+
+  const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 3 });
+  return streamResponse(client, env, prompt, request, cors);
+}

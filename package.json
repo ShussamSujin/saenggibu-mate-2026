@@ -1,0 +1,17 @@
+{
+  "name": "saenggibu-mate-2026",
+  "private": true,
+  "version": "2.0.0",
+  "description": "생기부 메이트 2026 — 학교생활기록부 초안 작성 & 금지어 점검 도우미 (Claude)",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler pages dev docs",
+    "deploy": "wrangler pages deploy docs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.151.0"
+  }
+}
