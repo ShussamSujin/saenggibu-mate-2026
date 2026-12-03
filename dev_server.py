@@ -29,6 +29,8 @@ def mock_text(body):
         if body.get("versions") == 3:
             return "===버전구분===".join(f"[{i}번 관점] {MOCK_DRAFT}" for i in (1, 2, 3))
         return f"{MOCK_DRAFT} 메모 요약: {body.get('memo', '')[:30]}"
+    if action == "spell":
+        return "않됨 || 안 됨 || 부정을 나타내는 안은 띄어 씁니다. (목업)\n할수 있음 || 할 수 있음 || 의존 명사 수는 띄어 씁니다. (목업)\n없는표현 || 무시 || 원문에 없는 항목"
     if action == "polish":
         return "수업에서 환경 정책 사례를 비교하고 원리를 바탕으로 자신의 견해를 설명함. 탐구 과정에서 맡은 역할을 성실히 수행하는 모습이 돋보임. (목업 교정)"
     if action == "fit":

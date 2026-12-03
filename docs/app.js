@@ -387,6 +387,12 @@ function renderEditorActions() {
         <button type="button" onclick="aiFitEditor('${key}')" class="ai-btn pouch-btn bg-white hover:bg-cream px-4 py-2 rounded-xl font-display text-sm">
           ✂️ 바이트 맞춰 줄이기
         </button>
+        <button type="button" onclick="aiSpellCheck('${key}')" class="ai-btn pouch-btn bg-white hover:bg-cream px-4 py-2 rounded-xl font-display text-sm">
+          🔤 맞춤법 검사
+        </button>
+        <button type="button" onclick="openNaraSpeller('${ta}')" class="pouch-btn bg-white hover:bg-cream px-4 py-2 rounded-xl font-display text-sm" title="문구를 복사하고 바른한글 맞춤법 검사기를 새 창으로 엽니다">
+          🔎 바른한글에서 확인
+        </button>
         <button type="button" onclick="copyEditorText('${ta}')" class="pouch-btn ${theme[key]} px-4 py-2 rounded-xl font-display text-sm">
           📋 원클릭 복사
         </button>
@@ -405,6 +411,7 @@ function renderEditorActions() {
         </button>
       </div>
       <div id="${key}Diff" class="hidden rounded-2xl border-2 border-ink bg-white p-3.5 space-y-2.5"></div>
+      <div id="${key}Spell" class="hidden rounded-2xl border-2 border-ink bg-white p-3.5 space-y-2.5"></div>
     `;
   });
 }
@@ -511,6 +518,130 @@ function undoAiDiff(key) {
   EDITORS[key].refresh();
   clearAiDiff(key);
   showToast('고치기 전 문구로 되돌렸습니다.');
+}
+
+// 문구를 복사한 뒤 바른한글(구 부산대 맞춤법 검사기)을 새 창으로 연다. 붙여 넣기는 선생님이 직접 한다.
+const NARA_SPELLER_URL = 'https://nara-speller.co.kr/speller/';
+function openNaraSpeller(textareaId) {
+  const text = document.getElementById(textareaId).value.trim();
+  if (!text) return showToast('확인할 문구가 비어 있습니다.', 'error');
+  const win = window.open(NARA_SPELLER_URL, '_blank', 'noopener');
+  const done = (ok) => showToast(ok
+    ? '문구를 복사했습니다. 새 창의 원문 칸에 Ctrl+V로 붙여 넣고 검사하기를 눌러 주세요.'
+    : '문구를 자동으로 복사하지 못했습니다. 직접 복사해 붙여 넣어 주세요.', ok ? undefined : 'error');
+  if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => done(true), () => done(false));
+  else done(false);
+  if (!win) showToast('새 창이 차단되었습니다. 팝업 허용 후 다시 눌러 주세요.', 'error');
+}
+
+// ---------- 맞춤법 검사 (틀린 곳 표시 + 교정 목록) ----------
+const spellState = {};
+
+async function aiSpellCheck(key) {
+  const text = editorText(key);
+  if (!text) return showToast('검사할 문구가 비어 있습니다.', 'error');
+  if (aiBusy) return showToast('다른 AI 작업이 진행 중입니다. 끝난 뒤 다시 눌러 주세요.', 'error');
+  if (aiState.status === 'offline') return showToast('AI 서버가 아직 연결되지 않았습니다.', 'error');
+  if (aiState.codeRequired && !getAccessCode()) {
+    showToast('AI를 쓰려면 접근 코드를 먼저 입력해 주세요.', 'error');
+    return openSettingsModal();
+  }
+  const controller = new AbortController();
+  aiBusy = { controller, key };
+  setBusyUi(key, true, '맞춤법을 검사하고 있습니다…');
+  try {
+    let out = '';
+    await streamAI({ action: 'spell', text }, controller.signal, (chunk) => { out += chunk; });
+    const items = out.split('\n').map(l => l.split('||').map(p => cleanAiText(p)))
+      .filter(p => p.length >= 2 && p[0] && p[1] && p[0] !== p[1] && text.includes(p[0]))
+      .map(p => ({ wrong: p[0], right: p[1], help: p[2] || '', done: false }));
+    spellState[key] = { items };
+    renderSpell(key);
+    showToast(items.length ? `맞춤법 오류 후보 ${items.length}건을 찾았습니다.` : '맞춤법 오류를 찾지 못했습니다.');
+  } catch (err) {
+    if (err.name === 'AbortError') showToast('맞춤법 검사를 중지했습니다.');
+    else if (err.status === 401) { showToast('접근 코드가 올바르지 않습니다. 다시 입력해 주세요.', 'error'); openSettingsModal(); }
+    else showToast(err.message || '맞춤법 검사 중 오류가 발생했습니다.', 'error');
+  } finally {
+    aiBusy = null;
+    setBusyUi(key, false);
+  }
+}
+
+function renderSpell(key) {
+  const box = document.getElementById(`${key}Spell`);
+  const st = spellState[key];
+  if (!box) return;
+  if (!st) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+  box.classList.remove('hidden');
+  const text = document.getElementById(EDITORS[key].textarea).value;
+  if (!st.items.length) {
+    box.innerHTML = `<div class="flex items-center justify-between gap-2"><p class="text-sm font-bold text-emerald-800">✅ 맞춤법과 띄어쓰기 오류를 찾지 못했습니다.</p><button type="button" onclick="closeSpell('${key}')" class="pouch-btn bg-white px-3 py-1 rounded-xl font-display text-xs">닫기</button></div>`;
+    return;
+  }
+  // 원문에 틀린 곳을 번호와 함께 표시한다.
+  const marks = [];
+  st.items.forEach((it, i) => {
+    if (it.done) return;
+    const at = text.indexOf(it.wrong);
+    if (at >= 0 && !marks.some(m => at < m.end && at + it.wrong.length > m.start)) marks.push({ start: at, end: at + it.wrong.length, i });
+  });
+  marks.sort((a, b) => a.start - b.start);
+  let html = '', pos = 0;
+  marks.forEach(m => {
+    html += escapeHtml(text.slice(pos, m.start));
+    html += `<span class="bg-red-100 text-red-700 font-bold underline decoration-wavy decoration-red-500 rounded px-0.5">${escapeHtml(text.slice(m.start, m.end))}<sup class="ml-0.5 text-[10px]">${m.i + 1}</sup></span>`;
+    pos = m.end;
+  });
+  html += escapeHtml(text.slice(pos));
+  const left = st.items.filter(it => !it.done).length;
+  box.innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="font-display text-base">🔤 맞춤법 검사 결과 <span class="font-sans text-xs text-neutral-500">남은 교정 ${left}건</span></div>
+      <span class="flex gap-1.5">
+        ${left ? `<button type="button" onclick="applySpell('${key}', -1)" class="pouch-btn bg-mintPouch px-3 py-1 rounded-xl font-display text-xs">모두 적용</button>` : ''}
+        <button type="button" onclick="closeSpell('${key}')" class="pouch-btn bg-white px-3 py-1 rounded-xl font-display text-xs">닫기</button>
+      </span>
+    </div>
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+      <div class="rounded-xl border-2 border-ink bg-cream p-3">
+        <div class="font-display text-sm mb-1.5">원문</div>
+        <div class="text-sm leading-relaxed break-words whitespace-pre-wrap">${html}</div>
+      </div>
+      <div class="space-y-2 max-h-[22rem] overflow-y-auto pr-1">
+        ${st.items.map((it, i) => `
+          <div class="rounded-xl border-2 border-ink ${it.done ? 'bg-emerald-50 opacity-70' : 'bg-white'} p-2.5 text-xs sm:text-sm">
+            <div class="grid grid-cols-[4.5rem_1fr] gap-y-1 items-start">
+              <span class="font-display text-red-700">${i + 1}. 입력 내용</span><span class="text-red-700 font-bold break-words">${escapeHtml(it.wrong)}</span>
+              <span class="font-display text-emerald-800">대치어</span><span class="break-words">${it.done
+                ? `<span class="text-emerald-800 font-bold">${escapeHtml(it.right)} ✓ 적용됨</span>`
+                : `<button type="button" onclick="applySpell('${key}', ${i})" class="text-left px-2 py-0.5 rounded-lg border-2 border-ink bg-mintPouch font-bold hover:bg-emerald-300">${escapeHtml(it.right)}</button> <span class="text-neutral-500">누르면 바뀝니다</span>`}</span>
+              ${it.help ? `<span class="font-display">도움말</span><span class="text-neutral-700 break-words">${escapeHtml(it.help)}</span>` : ''}
+            </div>
+          </div>`).join('')}
+      </div>
+    </div>
+    <p class="text-xs text-neutral-500">AI가 찾은 후보입니다. 대치어가 맞는지 확인하고 적용해 주세요. 정식 맞춤법 검사기와 결과가 다를 수 있습니다.</p>`;
+}
+
+function applySpell(key, idx) {
+  if (aiBusy) return showToast('AI 작업이 끝난 뒤 눌러 주세요.', 'error');
+  const st = spellState[key];
+  const ta = document.getElementById(EDITORS[key].textarea);
+  let n = 0;
+  st.items.forEach((it, i) => {
+    if (it.done || (idx >= 0 && i !== idx)) return;
+    if (ta.value.includes(it.wrong)) { ta.value = ta.value.replace(it.wrong, () => it.right); n++; }
+    it.done = true;
+  });
+  EDITORS[key].refresh();
+  renderSpell(key);
+  showToast(n ? `${n}곳을 고쳤습니다.` : '원문이 바뀌어 고칠 곳을 찾지 못했습니다.');
+}
+
+function closeSpell(key) {
+  delete spellState[key];
+  renderSpell(key);
 }
 
 function editorText(key) {
@@ -1499,10 +1630,20 @@ function bookmarkCardHtml(item) {
         </div>
         ${item.student ? `<div><span class="inline-block px-2.5 py-0.5 rounded-full bg-ink text-white font-display text-xs">👤 ${escapeHtml(item.student)}</span></div>` : ''}
         <h4 class="font-display text-lg text-ink">${escapeHtml(item.title || '')}</h4>
-        <p class="text-sm text-neutral-800 leading-relaxed whitespace-pre-wrap break-words bg-cream p-3 rounded-2xl border border-ink/20">${escapeHtml(item.content)}</p>
+        <textarea id="bmText-${item.id}" rows="5" maxlength="3000" aria-label="북마크 문구 바로 고치기" oninput="onBookmarkInlineInput('${item.id}')"
+          class="w-full text-sm text-neutral-800 leading-relaxed bg-cream p-3 rounded-2xl border-2 border-ink/20 focus:border-ink focus:bg-white focus:outline-none resize-y">${escapeHtml(item.content)}</textarea>
+        <div id="bmHint-${item.id}" class="text-[11px] text-neutral-500">✏️ 문구를 눌러 바로 고칠 수 있습니다.</div>
+        <div id="bmDirty-${item.id}" class="hidden flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-ink bg-butterPouch px-3 py-1.5">
+          <span id="bmBytes-${item.id}" class="text-xs font-bold"></span>
+          <span class="flex gap-1.5">
+            <button type="button" onclick="saveBookmarkInline('${item.id}')" class="pouch-btn bg-mintPouch px-3 py-1 rounded-lg font-display text-xs">💾 고친 내용 저장</button>
+            <button type="button" onclick="renderBookmarks()" class="pouch-btn bg-white px-3 py-1 rounded-lg font-display text-xs">취소</button>
+          </span>
+        </div>
       </div>
       <div class="flex flex-wrap gap-1.5 pt-1">
         <button type="button" onclick="copyTextDirect('${item.id}')" class="pouch-btn bg-butterPouch hover:bg-[#f9df7b] px-3 py-1.5 rounded-xl font-display text-xs">📋 복사</button>
+        <button type="button" onclick="openNaraSpeller('bmText-${item.id}')" class="pouch-btn bg-white hover:bg-cream px-3 py-1.5 rounded-xl font-display text-xs" title="문구를 복사하고 바른한글 맞춤법 검사기를 새 창으로 엽니다">🔎 바른한글에서 확인</button>
         <button type="button" onclick="sendBookmarkToChecker('${item.id}')" class="pouch-btn bg-mintPouch hover:bg-[#bad8a1] px-3 py-1.5 rounded-xl font-display text-xs">🚨 점검기로 보내기</button>
         <button type="button" onclick="openEditBookmarkModal('${item.id}')" class="pouch-btn bg-white hover:bg-skyPouch px-3 py-1.5 rounded-xl font-display text-xs">✏️ 수정</button>
         <button type="button" onclick="requestDeleteBookmark('${item.id}')" class="pouch-btn bg-red-50 hover:bg-red-100 text-red-600 px-3 py-1.5 rounded-xl font-display text-xs">🗑️ 삭제</button>
@@ -1636,6 +1777,29 @@ function confirmDeleteBookmark() {
 function copyTextDirect(id) {
   const item = getBookmarks().find(b => b.id === id);
   if (item) copyToClipboard(item.content);
+}
+
+// 북마크 카드에서 문구를 바로 고친다.
+function onBookmarkInlineInput(id) {
+  const item = getBookmarks().find(b => b.id === id);
+  const value = document.getElementById(`bmText-${id}`).value;
+  const dirty = !!item && value !== item.content;
+  document.getElementById(`bmDirty-${id}`).classList.toggle('hidden', !dirty);
+  document.getElementById(`bmHint-${id}`).classList.toggle('hidden', dirty);
+  const warn = analyzeText(value, item ? item.category : '').matches.length;
+  document.getElementById(`bmBytes-${id}`).textContent = `고치는 중 · ${calculateNeisBytes(value).toLocaleString()} Byte${warn ? ` · 🚨 주의 ${warn}건` : ''}`;
+}
+
+function saveBookmarkInline(id) {
+  const value = document.getElementById(`bmText-${id}`).value.trim();
+  if (!value) return showToast('문구가 비어 있습니다. 지우려면 삭제 버튼을 눌러 주세요.', 'error');
+  const list = getBookmarks();
+  const item = list.find(b => b.id === id);
+  if (!item) return;
+  item.content = value;
+  setBookmarks(list);
+  renderBookmarks();
+  showToast('고친 문구를 저장했습니다.');
 }
 
 function sendBookmarkToChecker(id) {
