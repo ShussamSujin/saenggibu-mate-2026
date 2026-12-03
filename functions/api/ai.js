@@ -122,7 +122,8 @@ function buildPrompt(body) {
       .slice(0, LIMITS.keywords).map((k) => str(k, LIMITS.keyword)).filter(Boolean);
     if (!memo && keywords.length === 0) return { error: "관찰 메모나 키워드를 입력해 주세요." };
     const chars = targetChars(area.maxBytes, body.length);
-    const versions = body.area === "seteuk" && Number(body.versions) === 3 ? 3 : 1;
+    const versions = body.area === "seteuk" && Number(body.versions) === 3 ? 3
+      : body.area === "주제선택" && Number(body.versions) === 10 ? 10 : 1;
     const subject = str(body.subject, LIMITS.subject);
 
     const lines = [];
@@ -131,7 +132,13 @@ function buildPrompt(body) {
     } else {
       lines.push(`중학교 ${area.label} 초안을 작성해 주세요.`);
     }
-    if (versions === 3) {
+    if (versions === 10) {
+      lines.push(
+        "같은 수업을 들은 여러 학생에게 나누어 쓸 수 있도록 서로 다른 10가지 버전을 써 주세요. 버전마다 중심에 두는 활동, 문장 구조, 서술어, 참여 태도가 겹치지 않게 합니다.",
+        "참여 태도는 성실함, 집중, 꼼꼼함, 끈기, 경청, 질문, 협력, 정리하는 습관처럼 수업에서 볼 수 있는 일반적인 범위에서 버전마다 다르게 쓰되 자료에 없는 개인 성과, 결과물, 수상은 지어내지 않습니다. [교사가 본 학생의 참여 모습]이나 [교사 메모]가 있으면 모든 버전이 그 내용을 담습니다.",
+        `각 버전은 공백 포함 ${Math.min(chars, 230)}자 안팎의 한 문단이고 버전 사이에는 "===버전구분===" 한 줄만 넣습니다. 번호나 제목은 붙이지 않습니다.`
+      );
+    } else if (versions === 3) {
       lines.push(
         `서로 다른 관점으로 3가지 버전을 써 주세요. 1번은 탐구·과정 중심, 2번은 발표·협업 중심, 3번은 성장·잠재력 중심입니다.`,
         `각 버전은 공백 포함 ${chars}자 안팎의 한 문단이고 버전 사이에는 "===버전구분===" 한 줄만 넣습니다. 번호나 제목은 붙이지 않습니다.`
@@ -152,7 +159,7 @@ function buildPrompt(body) {
     }
     if (body.area === "주제선택") {
       lines.push(
-        "자료의 [수업에서 반 전체가 한 활동]은 수강생 모두가 함께 한 수업 내용입니다. 이 학생이 그 수업에 참여했다는 범위에서만 쓰고 학생 개인이 한 일과 보인 모습은 [교사가 본 학생의 참여 모습]과 [교사 메모]에 있는 것만 씁니다.",
+        "자료의 [수업에서 반 전체가 한 활동]은 수강생 모두가 함께 한 수업 내용입니다. 학생이 그 수업에 참여했다는 범위에서만 쓰고 학생 개인의 성과나 결과물은 [교사 메모]에 있는 것만 씁니다.",
         "[수업 진행 방식]에 있는 방식에 맞는 서술어만 씁니다. 거기에 없는 발표, 토론, 탐구, 실험, 제작, 역할극은 쓰지 않습니다. 강의를 듣고 영상을 보고 활동지를 쓴 수업은 '활동지에 정리함', '자신의 생각을 적음', '소감을 적음'처럼 씁니다.",
         "[주제선택 수업 이름]은 어떤 수업인지 이해하는 데만 쓰고 본문에 옮기지 않습니다. 이수시간, 강사 이름, 기관 이름도 쓰지 않습니다. 대괄호로 된 구분 제목은 본문에 옮기지 않습니다.",
         "수업 내용을 길게 설명하지 말고 학생이 수업에서 무엇을 하고 어떤 태도를 보였는지를 중심으로 씁니다."

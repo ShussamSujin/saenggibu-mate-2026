@@ -24,6 +24,8 @@ MOCK_DRAFT = (
 def mock_text(body):
     action = body.get("action")
     if action == "draft":
+        if body.get("versions") == 10:
+            return "===버전구분===".join(f"[{i}번] {MOCK_DRAFT}" for i in range(1, 11))
         if body.get("versions") == 3:
             return "===버전구분===".join(f"[{i}번 관점] {MOCK_DRAFT}" for i in (1, 2, 3))
         return f"{MOCK_DRAFT} 메모 요약: {body.get('memo', '')[:30]}"

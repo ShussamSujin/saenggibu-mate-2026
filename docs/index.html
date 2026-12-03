@@ -529,9 +529,9 @@
         <div class="mt-4 bg-white border-2 border-ink rounded-2xl p-3.5 sm:p-4">
           <p class="rounded-xl bg-red-50 border-2 border-red-500 px-3 py-2 text-xs sm:text-sm text-red-800"><strong>🚨 먼저 학생 한 명을 떠올려 주세요.</strong> 그 학생이 수업이 있던 날 결석이나 지각, 조퇴를 하지 않았는지 출결을 확인한 뒤 실제로 참여한 내용만 적어 주세요.</p>
           <ol class="mt-2.5 grid grid-cols-1 md:grid-cols-3 gap-2 text-xs sm:text-sm">
-            <li class="rounded-xl bg-cream border-2 border-ink p-2.5"><strong class="font-display">① 수업 입력하기</strong><br/>주제선택 수업 이름과 수업에서 한 활동을 적습니다. 같은 수업이면 한 번만 적고 학생마다 다시 쓰면 됩니다.</li>
-            <li class="rounded-xl bg-cream border-2 border-ink p-2.5"><strong class="font-display">② AI 초안 만들기</strong><br/>학생의 참여 모습을 고르고 초록색 버튼을 누릅니다.</li>
-            <li class="rounded-xl bg-cream border-2 border-ink p-2.5"><strong class="font-display">③ 확인하고 복사</strong><br/>사실과 다른 곳을 고친 뒤 복사해서 NEIS에 붙여 넣습니다.</li>
+            <li class="rounded-xl bg-cream border-2 border-ink p-2.5"><strong class="font-display">① 수업 입력하기</strong><br/>주제선택 수업 이름과 수업에서 한 활동을 예시처럼 짧게 적습니다.</li>
+            <li class="rounded-xl bg-cream border-2 border-ink p-2.5"><strong class="font-display">② 10가지 문구 만들기</strong><br/>초록색 버튼을 누르면 서로 다른 문구가 10가지 나옵니다.</li>
+            <li class="rounded-xl bg-cream border-2 border-ink p-2.5"><strong class="font-display">③ 골라서 복사</strong><br/>학생에게 맞는 문구를 골라 사실과 다른 곳을 고친 뒤 복사합니다.</li>
           </ol>
           <p class="mt-2.5 text-xs text-neutral-600">수업 이름(프로그램명)과 이수시간은 NEIS에 따로 입력하므로 특기사항 본문에는 넣지 않습니다. 강사 이름, 기관 이름, 대회와 자격증은 적지 않습니다.</p>
         </div>
@@ -562,8 +562,12 @@
         <div class="lg:col-span-5 pouch-card rounded-3xl bg-white p-5 space-y-4">
           <h3 class="font-display text-xl flex items-center gap-2">
             <span class="w-7 h-7 rounded-lg bg-mintPouch border-2 border-ink flex items-center justify-center text-sm">2</span>
-            <span>학생 모습 고르고 초안 만들기</span>
+            <span>서로 다른 10가지 문구 만들기</span>
           </h3>
+          <p class="text-xs sm:text-sm text-neutral-700">수업 이름과 활동만 적으면 같은 수업을 들은 학생들에게 나누어 쓸 수 있도록 표현과 초점이 서로 다른 문구를 10가지 만들어 줍니다.</p>
+          <details class="rounded-2xl border-2 border-ink bg-cream p-3">
+            <summary class="cursor-pointer font-display text-sm">👤 특정 학생에 맞추고 싶다면 <span class="font-sans text-xs text-neutral-500">(선택)</span></summary>
+            <div class="mt-3 space-y-4">
           <div>
             <div class="font-display text-sm mb-1.5">이 학생의 참여 모습 <span class="font-sans text-xs text-neutral-500">(실제로 본 모습만 고르세요 · 선택)</span></div>
             <div id="jujaeAttitudeChips" class="flex flex-wrap gap-2"></div>
@@ -572,17 +576,19 @@
             <label for="jujaeMemo" class="block font-display text-sm mb-1.5">이 학생만의 모습 <span class="font-sans text-xs text-neutral-500">(선택 · 학생 이름은 적지 마세요)</span></label>
             <textarea id="jujaeMemo" rows="3" maxlength="1500" placeholder="예: 그래프의 눈금을 스스로 고쳐 다시 그림. 활동지에 자기 생각을 길게 적음." class="w-full p-3.5 rounded-2xl border-2 border-ink bg-cream focus:outline-none focus:bg-white text-sm leading-relaxed resize-y"></textarea>
           </div>
-          <div data-length-picker="jujae"></div>
+            </div>
+          </details>
           <button type="button" onclick="generateDraft('jujae')" class="ai-btn w-full pouch-btn bg-mintPouch hover:bg-emerald-300 text-ink font-display text-lg py-3 rounded-2xl flex items-center justify-center gap-2">
-            <span>🐾</span><span>② AI 초안 만들기</span>
+            <span>🐾</span><span>② 10가지 문구 만들기</span>
           </button>
         </div>
 
         <div class="lg:col-span-7 pouch-card rounded-3xl bg-white p-5 space-y-4">
           <h3 class="font-display text-xl flex items-center gap-2">
             <span class="w-7 h-7 rounded-lg bg-mintPouch border-2 border-ink flex items-center justify-center text-sm">3</span>
-            <span>초안 확인하고 복사</span>
+            <span>골라서 고치고 복사</span>
           </h3>
+          <div id="jujaeVersions" class="rounded-2xl border-2 border-dashed border-ink bg-cream p-3 text-sm text-neutral-600">② 버튼을 누르면 여기에 10가지 문구가 나타납니다. 마음에 드는 문구를 누르면 아래 편집창으로 옮겨집니다.</div>
           <div class="bg-cream border-2 border-ink rounded-2xl p-3">
             <div class="flex items-center justify-between text-xs sm:text-sm font-bold mb-1.5">
               <span>NEIS 바이트 계산기</span>
@@ -593,7 +599,7 @@
             </div>
           </div>
           <div class="relative">
-            <textarea id="jujaeOutput" rows="7" placeholder="② 버튼을 누르면 여기에 초안이 나타납니다. 직접 고칠 수 있고 금지어나 오류는 아래에 바로 표시됩니다." class="w-full p-4 rounded-2xl border-2 border-ink bg-white focus:outline-none focus:ring-2 focus:ring-emerald-400 text-sm sm:text-base leading-relaxed resize-y" oninput="handleLiveEditorChange('jujae', 1500)"></textarea>
+            <textarea id="jujaeOutput" rows="7" placeholder="위에서 고른 문구가 여기에 들어옵니다. 직접 고칠 수 있고 금지어나 오류는 아래에 바로 표시됩니다." class="w-full p-4 rounded-2xl border-2 border-ink bg-white focus:outline-none focus:ring-2 focus:ring-emerald-400 text-sm sm:text-base leading-relaxed resize-y" oninput="handleLiveEditorChange('jujae', 1500)"></textarea>
             <div id="jujaeLoader" class="hidden absolute inset-0 bg-white/90 rounded-2xl flex flex-col items-center justify-center gap-2 z-10 border-2 border-ink">
               <div class="w-10 h-10 border-4 border-ink border-t-mintPouch rounded-full animate-spin"></div>
               <p class="font-display text-base text-ink">주제선택 특기사항 초안을 쓰는 중...</p>

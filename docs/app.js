@@ -956,11 +956,45 @@ function toggleJujaePick(kind, i) {
   renderJujaeChips();
 }
 
+let jujaeVersions = [];
+
+function renderJujaeVersions() {
+  const wrap = document.getElementById('jujaeVersions');
+  if (!jujaeVersions.length) return;
+  wrap.className = 'space-y-2 max-h-[28rem] overflow-y-auto pr-1';
+  wrap.innerHTML = jujaeVersions.map((t, i) => {
+    const warn = analyzeText(t, '자유학기 주제선택').matches.length;
+    return `<div class="rounded-2xl border-2 border-ink bg-cream p-3">
+      <div class="flex items-center justify-between gap-2 mb-1.5">
+        <span class="font-display text-sm">${i + 1}번 <span class="font-sans text-xs text-neutral-500">${calculateNeisBytes(t)} Byte${warn ? ` · ⚠️ 점검 ${warn}건` : ''}</span></span>
+        <span class="flex gap-1.5">
+          <button type="button" onclick="useJujaeVersion(${i})" class="pouch-btn bg-mintPouch px-2.5 py-1 rounded-lg font-display text-xs">고치기</button>
+          <button type="button" onclick="copyJujaeVersion(${i})" class="pouch-btn bg-white px-2.5 py-1 rounded-lg font-display text-xs">복사</button>
+        </span>
+      </div>
+      <p class="text-sm leading-relaxed">${escapeHtml(t)}</p>
+    </div>`;
+  }).join('');
+}
+
+function useJujaeVersion(i) {
+  document.getElementById('jujaeOutput').value = jujaeVersions[i];
+  clearAiDiff('jujae');
+  handleLiveEditorChange('jujae', 1500);
+  showToast(`${i + 1}번 문구를 편집창으로 옮겼습니다.`);
+}
+
+function copyJujaeVersion(i) {
+  navigator.clipboard.writeText(jujaeVersions[i]).then(
+    () => showToast(`${i + 1}번 문구를 복사했습니다.`),
+    () => showToast('복사하지 못했습니다. 문구를 직접 선택해 복사해 주세요.', 'error'));
+}
+
 function buildJujaeMemo() {
   const name = document.getElementById('jujaeName').value.trim();
   const activity = document.getElementById('jujaeActivity').value.trim();
   const extra = document.getElementById('jujaeMemo').value.trim();
-  if (!activity && !extra) return '';
+  if (!name || !activity) return '';
   const parts = [];
   if (name) parts.push(`[주제선택 수업 이름]\n${name}`);
   if (activity) parts.push(`[수업에서 반 전체가 한 활동]\n${activity}`);
@@ -1231,8 +1265,17 @@ function generateDraft(type) {
 
   if (type === 'jujae') {
     const memo = buildJujaeMemo();
-    if (!memo) return showToast('① 에서 수업에서 한 활동을 먼저 적어 주세요!', 'error');
-    return runAI('jujae', { action: 'draft', area: '주제선택', memo, keywords: [], length: lengthChoice.jujae });
+    if (!memo) return showToast('① 에서 수업 이름과 수업에서 한 활동을 먼저 적어 주세요!', 'error');
+    return runAI('jujae', { action: 'draft', area: '주제선택', memo, keywords: [], length: 'short', versions: 10 }, {
+      onDone: (text) => {
+        const parts = text.split(/\s*={2,}\s*버전\s*구분\s*={2,}\s*/).map(cleanAiText).filter(Boolean);
+        jujaeVersions = parts;
+        renderJujaeVersions();
+        document.getElementById('jujaeOutput').value = parts[0] || '';
+        handleLiveEditorChange('jujae', 1500);
+      },
+      successMessage: '서로 다른 문구가 만들어졌습니다! 마음에 드는 문구를 골라 보세요.',
+    });
   }
 
   if (type === 'haengteuk') {
