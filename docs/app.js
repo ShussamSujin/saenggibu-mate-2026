@@ -870,8 +870,12 @@ function renderCcPick() {
   } else {
     title.textContent = '학생이 참여한 진로 활동 고르기';
     help.innerHTML = '학생이 실제로 참여한 활동을 모두 고르세요. <strong class="text-red-700">결석한 날의 활동은 고르지 마세요.</strong>';
-    body.innerHTML = `<div class="flex flex-wrap gap-2">${CAREER_ACTIVITIES.map((a, i) =>
-      chipButton(a, pickedCareer.has(a), `toggleCareerPick(${i})`, 'bg-sunPouch')).join('')}</div>`;
+    body.innerHTML = CAREER_GROUPS.map(g => `
+      <div>
+        <div class="font-display text-sm mb-1.5">${escapeHtml(g.group)}</div>
+        <div class="flex flex-wrap gap-2">${g.items.map(a =>
+          chipButton(a, pickedCareer.has(a), `toggleCareerPick(${CAREER_ACTIVITIES.indexOf(a)})`, 'bg-sunPouch')).join('')}</div>
+      </div>`).join('');
     sum.innerHTML = pickedCareer.size ? `<strong>고른 활동 ${pickedCareer.size}개</strong>` : '아직 고른 활동이 없습니다.';
   }
 
@@ -1057,7 +1061,7 @@ function loadChangcheExample() {
     ['맡은 역할을 끝까지 해냄', '작품이나 결과물을 끝까지 완성함'].forEach(a => pickedAttitudes.add(a));
   } else {
     pickedCareer.clear();
-    [CAREER_ACTIVITIES[0], CAREER_ACTIVITIES[2]].forEach(a => pickedCareer.add(a));
+    [CAREER_ACTIVITIES[0], CAREER_ACTIVITIES[5]].forEach(a => pickedCareer.add(a));
     ['활동지를 꼼꼼히 작성함'].forEach(a => pickedAttitudes.add(a));
   }
   document.getElementById('changcheMemo').value = '';
