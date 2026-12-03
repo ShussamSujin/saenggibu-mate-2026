@@ -336,6 +336,7 @@ const OFFICER_PRESETS = [
   { label: '3학년 1학기', term: '2026.03.01.-2026.08.09.' },
   { label: '3학년 2학기 (졸업일)', term: '2026.08.10.-2026.12.30.', highlight: true },
   { label: '3학년 전교 학생 회장', term: '2026.03.01.-2026.12.30.', scope: '전교 학생 회장', wide: true },
+  { label: '2학년 전교 학생 부회장', term: '2026.03.01.-2027.02.28.', scope: '전교 학생 부회장', wide: true },
 ];
 
 function cautionHtml(title, pills, note) {
