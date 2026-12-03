@@ -183,6 +183,14 @@ const CHECK_RULES = [
     suggestion: "'2026.03.04.' 형식으로 고치세요. 임원 재임기간 외에는 활동 날짜를 쓰지 않는 것으로 통일하는 학교가 많으니 학교 방침도 확인하세요."
   },
   {
+    id: 'quotes',
+    category: '따옴표',
+    severity: 'warn',
+    pattern: /['"‘’“”「」『』]/g,
+    reason: "따옴표는 특수문자이므로 되도록 쓰지 않습니다. 강조나 인용을 위한 따옴표는 지적 대상입니다.",
+    suggestion: "따옴표를 지우고 문장으로 풀어 쓰세요. (예: '배려'를 주제로 → 배려를 주제로)"
+  },
+  {
     id: 'middleDot',
     category: '가운뎃점(·)',
     severity: 'warn',

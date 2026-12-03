@@ -595,6 +595,7 @@ function handleLiveEditorChange(prefix, maxBytes) {
 const TAB_BG_MAP = {
   seteuk: 'bg-skyPouch',
   changche: 'bg-apricotPouch',
+  officer: 'bg-sunPouch',
   haengteuk: 'bg-pinkPouch',
   checker: 'bg-mintPouch',
   bookmarks: 'bg-butterPouch',
@@ -786,7 +787,7 @@ function switchChangcheSub(sub) {
   document.getElementById('ccSubLimitName').textContent = sub;
   document.getElementById('changcheCautionBox').innerHTML = cfg.cautionHtml;
   document.getElementById('changcheMemo').placeholder = cfg.memoPlaceholder;
-  document.getElementById('officerHelperBox').classList.toggle('hidden', sub !== '자율·자치활동');
+  document.getElementById('officerLinkHint').classList.toggle('hidden', sub !== '자율·자치활동');
   document.getElementById('jayulTemplateBankPanel').classList.toggle('hidden', sub !== '자율·자치활동');
 
   renderChangcheChips();
@@ -822,9 +823,29 @@ function insertOfficerPresetByIndex(i) {
 function insertOfficerPreset(termStr, forceScope = null) {
   const scopeSelect = document.getElementById('officerScope');
   if (forceScope) scopeSelect.value = forceScope;
-  const phrase = `${scopeSelect.value}(${termStr})`;
-  insertAtCursor(document.getElementById('changcheMemo'), phrase);
-  showToast(`"${phrase}" 형식이 삽입되었습니다!`);
+  officerPhrase = `${scopeSelect.value}(${termStr})`;
+  const box = document.getElementById('officerResult');
+  box.textContent = officerPhrase;
+  box.classList.remove('text-neutral-500');
+  showToast('임원 문구를 만들었습니다. 복사하거나 자율·자치 메모에 넣으세요.');
+}
+
+// 임원 기록 탭에서 만든 문구 (임원인 학생에게만 쓰므로 창체 작성 화면과 분리)
+let officerPhrase = '';
+
+function copyOfficerPhrase() {
+  if (!officerPhrase) return showToast('먼저 임원 종류와 기간을 골라 주세요!', 'error');
+  copyToClipboard(officerPhrase);
+}
+
+function sendOfficerToChangche() {
+  if (!officerPhrase) return showToast('먼저 임원 종류와 기간을 골라 주세요!', 'error');
+  switchMainTab('changche');
+  switchChangcheSub('자율·자치활동');
+  const memo = document.getElementById('changcheMemo');
+  memo.value = `${officerPhrase}으로서 ${memo.value}`.trimEnd() + (memo.value ? '' : ' ');
+  memo.focus();
+  showToast('자율·자치 메모 맨 앞에 임원 문구를 넣었습니다. 이어서 활동 내용을 적어 주세요.');
 }
 
 function insertCustomOfficerTerm() {
