@@ -822,6 +822,7 @@ let activeJayulBankCat = JAYUL_TEMPLATE_BANK[0].category;
 const pickedJayul = new Set();      // 'gi-idx'
 let pickedClub = '';                // 동아리 이름
 const pickedCareer = new Set();     // 진로 활동 문구
+let activeCareerGrade = '1학년';
 const pickedAttitudes = new Set();  // 참여 모습
 
 function getChangcheLimit() {
@@ -870,13 +871,19 @@ function renderCcPick() {
   } else {
     title.textContent = '학생이 참여한 진로 활동 고르기';
     help.innerHTML = '학생이 실제로 참여한 활동을 모두 고르세요. <strong class="text-red-700">결석한 날의 활동은 고르지 마세요.</strong>';
-    body.innerHTML = CAREER_GROUPS.map(g => `
+    body.innerHTML = `
+      <div class="flex flex-wrap gap-1.5">${['1학년', '2학년', '3학년'].map(g => {
+        const active = g === activeCareerGrade;
+        return `<button type="button" onclick="activeCareerGrade='${g}';renderCcPick()" aria-pressed="${active}" class="px-4 py-1.5 rounded-xl border-2 border-ink font-display text-sm transition ${active ? 'bg-sunPouch shadow-[2px_2px_0px_#222]' : 'bg-cream hover:bg-white'}">${g}</button>`;
+      }).join('')}</div>` + CAREER_GROUPS.filter(g => g.grade === activeCareerGrade || g.grade === '공통').map(g => `
       <div>
         <div class="font-display text-sm mb-1.5">${escapeHtml(g.group)}</div>
-        <div class="flex flex-wrap gap-2">${g.items.map(a =>
-          chipButton(a, pickedCareer.has(a), `toggleCareerPick(${CAREER_ACTIVITIES.indexOf(a)})`, 'bg-sunPouch')).join('')}</div>
+        <div class="flex flex-col gap-1.5">${g.items.map(a => {
+          const on = pickedCareer.has(a);
+          return `<button type="button" onclick="toggleCareerPick(${CAREER_ACTIVITIES.indexOf(a)})" aria-pressed="${on}" class="text-left px-3 py-2 rounded-xl border-2 border-ink text-xs sm:text-sm transition ${on ? 'bg-sunPouch shadow-[2px_2px_0px_#222] font-bold' : 'bg-cream hover:bg-white'}">${on ? '✅' : '⬜'} ${escapeHtml(a)}</button>`;
+        }).join('')}</div>
       </div>`).join('');
-    sum.innerHTML = pickedCareer.size ? `<strong>고른 활동 ${pickedCareer.size}개</strong>` : '아직 고른 활동이 없습니다.';
+    sum.innerHTML = pickedCareer.size ? `<strong>고른 활동 ${pickedCareer.size}개</strong> <button type="button" onclick="pickedCareer.clear();renderCcPick()" class="ml-1 underline font-bold">모두 지우기</button><br/><span class="text-neutral-500">다른 학년에서 고른 것도 함께 들어갑니다.</span>` : '아직 고른 활동이 없습니다. 학년을 누르고 학생이 참여한 활동을 골라 주세요.';
   }
 
   document.getElementById('ccAttitudeChips').innerHTML = CHANGCHE_ATTITUDES.map((a, i) =>
@@ -1061,7 +1068,8 @@ function loadChangcheExample() {
     ['맡은 역할을 끝까지 해냄', '작품이나 결과물을 끝까지 완성함'].forEach(a => pickedAttitudes.add(a));
   } else {
     pickedCareer.clear();
-    [CAREER_ACTIVITIES[0], CAREER_ACTIVITIES[5]].forEach(a => pickedCareer.add(a));
+    const ex = CAREER_GROUPS.filter(g => g.grade === activeCareerGrade).flatMap(g => g.items);
+    [ex[0], ex[ex.length - 1]].forEach(a => pickedCareer.add(a));
     ['활동지를 꼼꼼히 작성함'].forEach(a => pickedAttitudes.add(a));
   }
   document.getElementById('changcheMemo').value = '';
