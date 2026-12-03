@@ -1036,6 +1036,41 @@ function toggleHaengteukTrait(item) {
   renderHaengteukChips();
 }
 
+let activeSoftCat = 0;
+
+function renderSoftBank() {
+  document.getElementById('softBankCats').innerHTML = HAENGTEUK_SOFT_BANK.map((g, gi) => {
+    const active = gi === activeSoftCat;
+    return `<button type="button" onclick="activeSoftCat=${gi};renderSoftBank()" aria-pressed="${active}" class="px-3 py-1.5 rounded-xl border-2 border-ink font-display text-xs transition ${active ? 'bg-pinkPouch shadow-[2px_2px_0px_#222]' : 'bg-cream hover:bg-white'}">${escapeHtml(g.category)}</button>`;
+  }).join('');
+  document.getElementById('softBankCards').innerHTML = HAENGTEUK_SOFT_BANK[activeSoftCat].items.map((text, idx) => `
+    <div class="rounded-2xl border-2 border-ink bg-cream p-3.5 flex flex-col justify-between gap-2.5">
+      <p class="text-xs sm:text-sm text-neutral-800 leading-relaxed">${escapeHtml(text)}</p>
+      <div class="flex flex-wrap gap-1.5">
+        <button type="button" onclick="appendSoftTemplate(${idx}, 'memo')" class="pouch-btn bg-pinkPouch hover:bg-[#ebb1bc] px-2.5 py-1 rounded-xl font-display text-xs">➕ 메모에 담기</button>
+        <button type="button" onclick="appendSoftTemplate(${idx}, 'output')" class="pouch-btn bg-white hover:bg-mintPouch px-2.5 py-1 rounded-xl font-display text-xs">📝 초안에 그대로 넣기</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function appendSoftTemplate(idx, target) {
+  const text = HAENGTEUK_SOFT_BANK[activeSoftCat]?.items[idx];
+  if (!text) return;
+  if (target === 'memo') {
+    const el = document.getElementById('haengteukMemo');
+    el.value = el.value.trim() ? `${el.value.trim()} ${text}` : text;
+    showToast('메모에 담았습니다. 실제 모습에 맞게 고친 뒤 AI 초안을 만들어 보세요.');
+  } else {
+    if (aiBusy) return showToast('AI 작업이 끝난 뒤 넣어 주세요.', 'error');
+    const el = document.getElementById('haengteukOutput');
+    el.value = el.value.trim() ? `${el.value.trim()} ${text}` : text;
+    EDITORS.haengteuk.refresh();
+    showToast('초안에 넣었습니다. 실제 모습에 맞게 고쳐 주세요.');
+  }
+  document.getElementById(target === 'memo' ? 'haengteukMemo' : 'haengteukOutput').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
 function loadHaengteukExample() {
   // 선택한 특성에 맞는 예시를 조합한다. 아무것도 고르지 않았으면 기본 세 가지로 보여 준다.
   if (selectedHaengteukTraits.size === 0) {
@@ -1479,6 +1514,7 @@ window.addEventListener('DOMContentLoaded', () => {
   renderEditorActions();
   renderOfficerPresets();
   renderOfficerBank();
+  renderSoftBank();
   initSeteukChips();
   renderJayulBank();
   switchChangcheSub('자율·자치활동'); // 분량 선택 버튼도 여기서 그려진다
