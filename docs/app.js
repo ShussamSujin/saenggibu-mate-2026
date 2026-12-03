@@ -337,6 +337,8 @@ async function runAI(key, payload, { successMessage, onDone } = {}) {
     if (onDone) onDone(text);
     else textarea.value = text;
     editor.refresh();
+    if (payload.action !== 'draft') showAiDiff(key, previous, textarea.value);
+    else clearAiDiff(key);
 
     const { matches } = analyzeText(textarea.value, editor.category());
     const over = calculateNeisBytes(textarea.value) > editor.limit();
@@ -401,8 +403,113 @@ function renderEditorActions() {
           ✏️ 요청대로 고치기
         </button>
       </div>
+      <div id="${key}Diff" class="hidden rounded-2xl border-2 border-ink bg-white p-3.5 space-y-2.5"></div>
     `;
   });
+}
+
+// AI가 고친 내용을 고치기 전과 비교해 보여 준다. (낱말 단위 비교)
+const aiDiffPrevious = {};
+
+function diffWords(before, after) {
+  const a = before.split(/\s+/).filter(Boolean);
+  const b = after.split(/\s+/).filter(Boolean);
+  const n = a.length, m = b.length;
+  const lcs = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) {
+      lcs[i][j] = a[i] === b[j] ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1]);
+    }
+  }
+  const ops = [];
+  let i = 0, j = 0;
+  while (i < n && j < m) {
+    if (a[i] === b[j]) { ops.push({ t: 'same', w: a[i] }); i++; j++; }
+    else if (lcs[i + 1][j] >= lcs[i][j + 1]) ops.push({ t: 'del', w: a[i++] });
+    else ops.push({ t: 'add', w: b[j++] });
+  }
+  while (i < n) ops.push({ t: 'del', w: a[i++] });
+  while (j < m) ops.push({ t: 'add', w: b[j++] });
+  return ops;
+}
+
+function clearAiDiff(key) {
+  const box = document.getElementById(`${key}Diff`);
+  if (!box) return;
+  box.classList.add('hidden');
+  box.innerHTML = '';
+  delete aiDiffPrevious[key];
+}
+
+function showAiDiff(key, before, after) {
+  const box = document.getElementById(`${key}Diff`);
+  if (!box) return;
+  before = before.trim();
+  after = after.trim();
+  if (!before || before === after) {
+    box.classList.remove('hidden');
+    box.innerHTML = '<p class="text-sm font-bold text-emerald-800">✅ AI가 고칠 곳을 찾지 못해 문구를 그대로 두었습니다.</p>';
+    return;
+  }
+  aiDiffPrevious[key] = before;
+  const ops = diffWords(before, after);
+
+  // 바뀐 곳을 '고치기 전 → 고친 뒤' 묶음으로 모은다.
+  const changes = [];
+  let cur = null;
+  for (const op of ops) {
+    if (op.t === 'same') { cur = null; continue; }
+    if (!cur) { cur = { del: [], add: [] }; changes.push(cur); }
+    cur[op.t].push(op.w);
+  }
+  const changeRows = changes.map(c => {
+    const from = c.del.join(' '), to = c.add.join(' ');
+    if (from && to) return `<li><span class="bg-red-100 text-red-700 line-through px-1 rounded">${escapeHtml(from)}</span> → <span class="bg-emerald-100 text-emerald-800 font-bold px-1 rounded">${escapeHtml(to)}</span></li>`;
+    if (from) return `<li><span class="bg-red-100 text-red-700 line-through px-1 rounded">${escapeHtml(from)}</span> → <span class="text-neutral-500">삭제</span></li>`;
+    return `<li><span class="text-neutral-500">추가</span> → <span class="bg-emerald-100 text-emerald-800 font-bold px-1 rounded">${escapeHtml(to)}</span></li>`;
+  }).join('');
+
+  const beforeHtml = ops.filter(o => o.t !== 'add').map(o => o.t === 'del'
+    ? `<span class="bg-red-100 text-red-700 line-through rounded px-0.5">${escapeHtml(o.w)}</span>` : escapeHtml(o.w)).join(' ');
+  const afterHtml = ops.filter(o => o.t !== 'del').map(o => o.t === 'add'
+    ? `<span class="bg-emerald-100 text-emerald-800 font-bold rounded px-0.5">${escapeHtml(o.w)}</span>` : escapeHtml(o.w)).join(' ');
+
+  // 고치기 전 문구에서 점검기가 잡았던 항목과 수정 제안도 함께 보여 준다.
+  const { grouped } = analyzeText(before, EDITORS[key].category());
+  const ruleRows = Object.values(grouped).map(({ rule, words }) =>
+    `<li><strong>${rule.category}</strong> ${Array.from(words).map(w => `<span class="bg-red-100 text-red-700 px-1 rounded">${escapeHtml(w)}</span>`).join(' ')}<br/><span class="text-emerald-800">💡 ${rule.suggestion}</span></li>`
+  ).join('');
+
+  box.classList.remove('hidden');
+  box.innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="font-display text-base">🪄 AI가 고친 내용 (${changes.length}곳)</div>
+      <button type="button" onclick="undoAiDiff('${key}')" class="pouch-btn bg-white hover:bg-cream px-3 py-1 rounded-xl font-display text-xs">↩️ 고치기 전으로 되돌리기</button>
+    </div>
+    <ul class="text-xs sm:text-sm space-y-1.5 list-disc pl-5 max-h-[220px] overflow-y-auto">${changeRows}</ul>
+    ${ruleRows ? `<details class="rounded-xl border-2 border-orange-400 bg-orange-50 p-2.5" open>
+      <summary class="cursor-pointer font-display text-sm">고치기 전 문구에서 점검기가 잡은 항목과 수정 제안</summary>
+      <ul class="mt-2 text-xs space-y-1.5 list-disc pl-5">${ruleRows}</ul>
+    </details>` : ''}
+    <details class="rounded-xl border-2 border-ink bg-cream p-2.5">
+      <summary class="cursor-pointer font-display text-sm">고치기 전과 고친 뒤 전체 비교</summary>
+      <div class="mt-2 space-y-2 text-xs sm:text-sm leading-relaxed">
+        <div><div class="font-bold text-red-700 mb-0.5">고치기 전</div><div class="break-words">${beforeHtml}</div></div>
+        <div><div class="font-bold text-emerald-800 mb-0.5">고친 뒤</div><div class="break-words">${afterHtml}</div></div>
+      </div>
+    </details>
+    <p class="text-xs text-neutral-500">AI가 바꾼 곳이 관찰한 사실과 맞는지 꼭 확인해 주세요.</p>
+  `;
+}
+
+function undoAiDiff(key) {
+  if (aiBusy) return showToast('AI 작업이 끝난 뒤 눌러 주세요.', 'error');
+  const before = aiDiffPrevious[key];
+  if (before === undefined) return;
+  document.getElementById(EDITORS[key].textarea).value = before;
+  EDITORS[key].refresh();
+  clearAiDiff(key);
+  showToast('고치기 전 문구로 되돌렸습니다.');
 }
 
 function editorText(key) {
@@ -1059,6 +1166,7 @@ function loadCheckerTestExample() {
 function clearChecker() {
   if (aiBusy) return;
   document.getElementById('checkerInput').value = '';
+  clearAiDiff('checker');
   runStandaloneChecker();
 }
 
