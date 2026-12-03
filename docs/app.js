@@ -648,10 +648,32 @@ function editorText(key) {
   return document.getElementById(EDITORS[key].textarea).value.trim();
 }
 
-function aiPolishEditor(key) {
-  const text = editorText(key);
-  if (!text) return showToast('다듬을 문구가 비어 있습니다.', 'error');
-  runAI(key, { action: 'polish', text, maxBytes: EDITORS[key].limit() }, { successMessage: 'AI 안전 다듬기가 완료되었습니다!' });
+// 점검기가 잡은 항목을 AI에 함께 보내 빠짐없이 고치게 한다.
+function polishIssues(key, text) {
+  const { grouped } = analyzeText(text, EDITORS[key].category());
+  return Object.values(grouped).map(({ rule, words }) => ({
+    category: rule.category,
+    words: Array.from(words).map(w => `'${w}'`).join(', '),
+    suggestion: rule.suggestion,
+  }));
+}
+
+async function aiPolishEditor(key) {
+  const original = editorText(key);
+  if (!original) return showToast('다듬을 문구가 비어 있습니다.', 'error');
+  const payload = (text) => ({ action: 'polish', text, maxBytes: EDITORS[key].limit(), issues: polishIssues(key, text) });
+  await runAI(key, payload(original), { successMessage: 'AI 안전 다듬기가 완료되었습니다!' });
+  // 고친 뒤에도 점검기에 걸리는 표현이 남으면 남은 항목만 짚어 한 번 더 고친다.
+  let lastTried = original;
+  for (let pass = 0; pass < 2; pass++) {
+    const now = editorText(key);
+    if (!now || now === original || aiBusy) break;
+    if (!polishIssues(key, now).length || now === lastTried) break;
+    lastTried = now;
+    await runAI(key, payload(now), { successMessage: 'AI 안전 다듬기가 완료되었습니다!' });
+  }
+  const final = editorText(key);
+  if (final && final !== original) showAiDiff(key, original, final);
 }
 
 function aiFitEditor(key) {
