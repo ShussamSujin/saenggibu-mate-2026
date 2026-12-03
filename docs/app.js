@@ -891,8 +891,41 @@ function renderCcPick() {
     sum.innerHTML = pickedCareer.size ? `<strong>고른 활동 ${pickedCareer.size}개</strong> <button type="button" onclick="pickedCareer.clear();renderCcPick()" class="ml-1 underline font-bold">모두 지우기</button><br/><span class="text-neutral-500">다른 학년에서 고른 것도 함께 들어갑니다.</span>` : '아직 고른 활동이 없습니다. 학년을 누르고 학생이 참여한 활동을 골라 주세요.';
   }
 
+  body.insertAdjacentHTML('afterbegin', currentActivityDateBox());
+  if (currentChangcheSub === '자율·자치활동' && pickedJayul.size) {
+    const cats = [...new Set(Array.from(pickedJayul).map(k => JAYUL_TEMPLATE_BANK[Number(k.split('-')[0])].category))];
+    sum.insertAdjacentHTML('beforeend', `<div class="mt-1.5 text-red-800"><strong>📅 출결 확인할 날짜</strong> ${cats.map(c => `${escapeHtml(c)}: ${(ACTIVITY_DATES.jayul[c] || []).map(fmtActivityDate).join(', ')}`).join(' / ')}</div>`);
+  }
+
   document.getElementById('ccAttitudeChips').innerHTML = CHANGCHE_ATTITUDES.map((a, i) =>
     chipButton(a, pickedAttitudes.has(a), `toggleAttitudePick(${i})`, 'bg-sunPouch')).join('');
+}
+
+// ---------- 활동 실시일 표시 (출결 확인용) ----------
+function fmtActivityDate(d) {
+  if (Array.isArray(d)) return `${fmtActivityDate(d[0])}~${fmtActivityDate(d[1])}`;
+  const [m, day] = d.split('-').map(Number);
+  const w = '일월화수목금토'[new Date(2026, m - 1, day).getDay()];
+  return `${m}.${day}.(${w})`;
+}
+
+function activityDateBox(rows, note) {
+  const body = rows.filter(r => r.dates.length).map(r =>
+    `<div>${r.label ? `<strong>${escapeHtml(r.label)}</strong> ` : ''}${r.dates.map(d => `<span class="inline-block px-2 py-0.5 m-0.5 rounded-lg bg-white border-2 border-ink font-bold">${fmtActivityDate(d)}</span>`).join('')}</div>`).join('');
+  if (!body) return '';
+  return `<div class="rounded-2xl border-2 border-red-500 bg-red-50 px-3.5 py-2.5 text-xs sm:text-sm text-red-900">
+    <div class="font-display mb-1">📅 2026학년도 실시일 · 이 학생이 이 날 결석이나 지각, 조퇴를 하지 않았는지 확인하세요</div>
+    ${body}${note ? `<div class="mt-1 text-red-800">${escapeHtml(note)}</div>` : ''}
+    <div class="mt-1 text-neutral-600">학사일정 기준이며 날짜는 확인용입니다. 생기부 문구에는 들어가지 않습니다.</div>
+  </div>`;
+}
+
+function currentActivityDateBox() {
+  if (currentChangcheSub === '자율·자치활동') {
+    return activityDateBox([{ label: activeJayulBankCat, dates: ACTIVITY_DATES.jayul[activeJayulBankCat] || [] }], ACTIVITY_DATES.jayulNote[activeJayulBankCat]);
+  }
+  if (currentChangcheSub === '동아리활동') return activityDateBox([{ label: '동아리활동', dates: ACTIVITY_DATES.club }]);
+  return activityDateBox(ACTIVITY_DATES.career[activeCareerGrade] || [], activeCareerGrade === '3학년' ? '3학년 진로체험의 날 등 학사일정에 없는 날짜는 운영 계획서에서 확인해 주세요.' : '');
 }
 
 function selectJayulBankCat(gi) {
