@@ -1,7 +1,7 @@
 """로컬 화면 확인용 개발 서버 (Node 없이 실행).
 
 docs/ 폴더를 제공하고, /api/ai 는 실제 Claude 대신 가짜(목업) 응답을 글자 단위로 흘려보낸다.
-실제 AI 호출은 Cloudflare Pages에 배포한 뒤(또는 `npx wrangler pages dev docs`)에서 동작한다.
+실제 AI 호출은 Cloudflare Workers에 배포한 뒤(또는 `npx wrangler dev`)에서 동작한다.
 
     python dev_server.py        # http://localhost:8791
 """

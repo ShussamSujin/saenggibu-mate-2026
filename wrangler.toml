@@ -1,7 +1,12 @@
 name = "saenggibu-mate-2026"
-pages_build_output_dir = "docs"
+main = "worker.js"
 compatibility_date = "2026-09-01"
 compatibility_flags = ["nodejs_compat"]
+
+# docs/ 폴더를 정적 파일로 제공하고, 파일이 없는 주소(/api/ai)만 worker.js 가 처리한다.
+[assets]
+directory = "./docs"
+binding = "ASSETS"
 
 # 비밀값은 여기 적지 말고 Cloudflare 대시보드(Settings → Variables and Secrets)에서 설정하세요.
 #   ANTHROPIC_API_KEY  (Secret, 필수)  Claude API 키

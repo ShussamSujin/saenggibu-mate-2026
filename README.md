@@ -19,7 +19,8 @@ docs/                 정적 사이트 (GitHub Pages, Cloudflare Pages 공통)
   app.js              동작
   rules.js            점검 규칙·예시 문구·안내 자료 (기재요령이 바뀌면 이 파일만 수정)
   config.js           AI 서버 주소 설정
-functions/api/ai.js   Cloudflare Pages Function. Claude API 키를 서버에서만 사용
+worker.js             Cloudflare Workers 진입점 (/api/ai 는 서버 함수로, 나머지는 docs/ 정적 파일)
+functions/api/ai.js   Claude 서버 함수. API 키를 서버에서만 사용
 server/guideline.js   Claude 에게 주는 기재요령 지침(시스템 프롬프트)
 dev_server.py         로컬 화면 확인용 서버 (AI는 가짜 응답)
 ```
@@ -32,21 +33,21 @@ API 키는 브라우저에 절대 내려가지 않습니다. 브라우저는 `/a
 
 `main` 브랜치의 `/docs` 폴더를 그대로 서비스합니다. AI 버튼은 "AI 연결 안 됨"으로 표시되고 나머지 기능은 모두 동작합니다.
 
-### 2. Cloudflare Pages (AI 포함, 권장)
+### 2. Cloudflare Workers (AI 포함, 권장)
 
-1. Cloudflare 대시보드 → Workers & Pages → Create → Pages → **Connect to Git** → 이 저장소 선택
-2. 빌드 설정
+1. Cloudflare 대시보드 → Workers & Pages → Create application → From Git repository → **Continue with GitHub** → 이 저장소 선택
+2. 설정 화면
    - Build command: `npm install`
-   - Build output directory: `docs`
-3. Settings → Variables and Secrets 에 **Secret** 으로 추가
+   - Deploy command: `npx wrangler deploy` (기본값 그대로)
+3. 배포 후 프로젝트의 Settings → Variables and Secrets 에 **Secret** 으로 추가
    - `ANTHROPIC_API_KEY` : Anthropic Console 에서 발급한 키
-   - `ACCESS_CODES` : 선생님들께 알려 드릴 접속 코드 (쉼표로 여러 개 가능, 예: `yonggang2026`). 비워 두면 주소를 아는 누구나 AI를 쓸 수 있으니 꼭 설정하세요.
-4. 다시 배포(Retry deployment)하면 `https://<프로젝트명>.pages.dev` 에서 AI까지 동작합니다.
+   - `ACCESS_CODES` : 선생님들께 알려 드릴 접속 코드 (쉼표로 여러 개 가능). 비워 두면 주소를 아는 누구나 AI를 쓸 수 있으니 꼭 설정하세요.
+4. `https://<프로젝트명>.<계정>.workers.dev` 에서 AI까지 동작합니다.
 
-GitHub Pages 주소에서도 AI를 쓰려면 `docs/config.js` 의 `apiBase` 에 pages.dev 주소를 넣으세요.
+GitHub Pages 주소에서도 AI를 쓰려면 `docs/config.js` 의 `apiBase` 에 workers.dev 주소를 넣으세요.
 
 ```js
-window.SAENGGIBU_CONFIG = { apiBase: "https://<프로젝트명>.pages.dev" };
+window.SAENGGIBU_CONFIG = { apiBase: "https://<프로젝트명>.<계정>.workers.dev" };
 ```
 
 ### 환경 변수 (wrangler.toml 의 `[vars]`)
@@ -74,4 +75,4 @@ window.SAENGGIBU_CONFIG = { apiBase: "https://<프로젝트명>.pages.dev" };
 python dev_server.py
 ```
 
-http://localhost:8791 에서 열립니다. AI는 가짜(목업) 응답입니다. 실제 Claude 호출까지 확인하려면 Node 를 설치한 뒤 `npm install` → `.dev.vars` 파일에 `ANTHROPIC_API_KEY=...` 를 적고 `npx wrangler pages dev` 를 실행합니다. (`.dev.vars` 는 커밋되지 않습니다.)
+http://localhost:8791 에서 열립니다. AI는 가짜(목업) 응답입니다. 실제 Claude 호출까지 확인하려면 Node 를 설치한 뒤 `npm install` → `.dev.vars` 파일에 `ANTHROPIC_API_KEY=...` 를 적고 `npx wrangler dev` 를 실행합니다. (`.dev.vars` 는 커밋되지 않습니다.)
