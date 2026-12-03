@@ -930,11 +930,14 @@ function toggleHaengteukTrait(item) {
 }
 
 function loadHaengteukExample() {
-  selectedHaengteukTraits = new Set(['따뜻한 배려심', '솔선수범', '꾸준한 발전']);
-  renderHaengteukChips();
-  document.getElementById('haengteukMemo').value =
-    '평소 밝은 미소로 친구들을 먼저 챙기며 학급 청소와 교실 정리 활동에서 궂은일을 마다하지 않고 묵묵히 완수함. 학기 초 발표에 다소 소극적이었으나 점차 자신감을 얻어 모둠 활동에서 자신의 의견을 차분히 전하는 성장을 보임.';
-  showToast('행특 예시 메모를 불러왔습니다!');
+  // 선택한 특성에 맞는 예시를 조합한다. 아무것도 고르지 않았으면 기본 세 가지로 보여 준다.
+  if (selectedHaengteukTraits.size === 0) {
+    selectedHaengteukTraits = new Set(['따뜻한 배려심', '솔선수범', '꾸준한 발전']);
+    renderHaengteukChips();
+  }
+  const lines = Array.from(selectedHaengteukTraits).map(t => HAENGTEUK_TRAIT_EXAMPLES[t]).filter(Boolean);
+  document.getElementById('haengteukMemo').value = lines.join(' ');
+  showToast(`선택한 특성 ${lines.length}개에 맞는 예시 메모를 불러왔습니다. 실제 관찰 내용으로 바꿔 쓰세요.`);
 }
 
 // =========================================================================
