@@ -247,6 +247,7 @@ const EDITORS = {
   seteuk: { textarea: 'seteukOutput', limit: () => 1500, refresh: () => handleLiveEditorChange('seteuk', 1500), category: () => '교과 세특' },
   changche: { textarea: 'changcheOutput', limit: () => getChangcheLimit(), refresh: () => handleLiveEditorChange('changche', getChangcheLimit()), category: () => currentChangcheSub },
   haengteuk: { textarea: 'haengteukOutput', limit: () => 1500, refresh: () => handleLiveEditorChange('haengteuk', 1500), category: () => '행동특성 및 종합의견' },
+  jujae: { textarea: 'jujaeOutput', limit: () => 1500, refresh: () => handleLiveEditorChange('jujae', 1500), category: () => '자유학기 주제선택' },
   checker: {
     textarea: 'checkerInput',
     limit: () => getCheckerLimit(),
@@ -365,7 +366,7 @@ async function runAI(key, payload, { successMessage, onDone } = {}) {
 
 // 편집기 아래 버튼 줄(복사·다듬기·줄이기·저장·수정 요청)을 그린다.
 function renderEditorActions() {
-  const theme = { seteuk: 'bg-skyPouch', changche: 'bg-sunPouch', haengteuk: 'bg-pinkPouch', checker: 'bg-mintPouch' };
+  const theme = { seteuk: 'bg-skyPouch', changche: 'bg-sunPouch', haengteuk: 'bg-pinkPouch', checker: 'bg-mintPouch', jujae: 'bg-mintPouch' };
   document.querySelectorAll('[data-editor-actions]').forEach(wrap => {
     const key = wrap.dataset.editorActions;
     const ta = EDITORS[key].textarea;
@@ -548,7 +549,7 @@ const LENGTH_OPTIONS = [
   { id: 'normal', label: '보통', ratio: 0.65 },
   { id: 'full', label: '가득', ratio: 0.88 },
 ];
-const lengthChoice = { seteuk: 'normal', changche: 'normal', haengteuk: 'normal' };
+const lengthChoice = { seteuk: 'normal', changche: 'normal', haengteuk: 'normal', jujae: 'short' };
 
 function renderLengthPickers() {
   document.querySelectorAll('[data-length-picker]').forEach(wrap => {
@@ -689,7 +690,7 @@ function handleLiveEditorChange(prefix, maxBytes) {
     barEl.className = 'h-full bg-orange-400 transition-all duration-200';
   } else {
     labelEl.className = 'font-display text-base text-ink';
-    const colorMap = { seteuk: 'bg-sky-500', changche: 'bg-orange-400', haengteuk: 'bg-pink-400' };
+    const colorMap = { seteuk: 'bg-sky-500', changche: 'bg-orange-400', haengteuk: 'bg-pink-400', jujae: 'bg-emerald-400' };
     barEl.className = `h-full ${colorMap[prefix]} transition-all duration-200`;
   }
 
@@ -702,6 +703,7 @@ function handleLiveEditorChange(prefix, maxBytes) {
 const TAB_BG_MAP = {
   seteuk: 'bg-skyPouch',
   changche: 'bg-apricotPouch',
+  jujae: 'bg-mintPouch',
   officer: 'bg-sunPouch',
   haengteuk: 'bg-pinkPouch',
   checker: 'bg-mintPouch',
@@ -930,6 +932,49 @@ function buildChangcheMemo() {
   if (pickedAttitudes.size) parts.push(`[교사가 본 학생의 참여 모습]\n${Array.from(pickedAttitudes).join(', ')}`);
   if (extra) parts.push(`[교사 메모]\n${extra}`);
   return hasActivity ? parts.join('\n\n') : '';
+}
+
+// ---------- 주제선택 탭 ----------
+const JUJAE_MODES = ['강의 듣기', '영상 시청', '활동지 작성', '실습', '만들기', '모둠 활동', '발표'];
+const pickedJujaeModes = new Set(['강의 듣기', '활동지 작성']);
+const pickedJujaeAttitudes = new Set();
+
+function renderJujaeChips() {
+  document.getElementById('jujaeModeChips').innerHTML = JUJAE_MODES.map((m, i) =>
+    chipButton(m, pickedJujaeModes.has(m), `toggleJujaePick('mode',${i})`, 'bg-mintPouch')).join('');
+  document.getElementById('jujaeAttitudeChips').innerHTML = CHANGCHE_ATTITUDES.map((a, i) =>
+    chipButton(a, pickedJujaeAttitudes.has(a), `toggleJujaePick('attitude',${i})`, 'bg-mintPouch')).join('');
+}
+
+function toggleJujaePick(kind, i) {
+  const set = kind === 'mode' ? pickedJujaeModes : pickedJujaeAttitudes;
+  const v = kind === 'mode' ? JUJAE_MODES[i] : CHANGCHE_ATTITUDES[i];
+  if (set.has(v)) set.delete(v); else set.add(v);
+  renderJujaeChips();
+}
+
+function buildJujaeMemo() {
+  const name = document.getElementById('jujaeName').value.trim();
+  const activity = document.getElementById('jujaeActivity').value.trim();
+  const extra = document.getElementById('jujaeMemo').value.trim();
+  if (!activity && !extra) return '';
+  const parts = [];
+  if (name) parts.push(`[주제선택 수업 이름]\n${name}`);
+  if (activity) parts.push(`[수업에서 반 전체가 한 활동]\n${activity}`);
+  if (pickedJujaeModes.size) parts.push(`[수업 진행 방식]\n${Array.from(pickedJujaeModes).join(', ')}`);
+  if (pickedJujaeAttitudes.size) parts.push(`[교사가 본 학생의 참여 모습]\n${Array.from(pickedJujaeAttitudes).join(', ')}`);
+  if (extra) parts.push(`[교사 메모]\n${extra}`);
+  return parts.join('\n\n');
+}
+
+function loadJujaeExample() {
+  document.getElementById('jujaeName').value = '생활 속 통계 이야기';
+  document.getElementById('jujaeActivity').value = '우리 반 친구들의 수면 시간을 조사해 표와 그래프로 나타냄. 신문 기사 속 그래프를 읽고 활동지에 해석을 적음.';
+  document.getElementById('jujaeMemo').value = '그래프의 눈금을 스스로 고쳐 다시 그림.';
+  pickedJujaeModes.clear(); ['강의 듣기', '활동지 작성', '실습'].forEach(m => pickedJujaeModes.add(m));
+  pickedJujaeAttitudes.clear(); CHANGCHE_ATTITUDES.slice(0, 2).forEach(a => pickedJujaeAttitudes.add(a));
+  renderJujaeChips();
+  showToast('예시를 채웠습니다. ② 버튼을 눌러 보세요!');
 }
 
 function switchChangcheSub(sub) {
@@ -1181,6 +1226,12 @@ function generateDraft(type) {
     });
   }
 
+  if (type === 'jujae') {
+    const memo = buildJujaeMemo();
+    if (!memo) return showToast('① 에서 수업에서 한 활동을 먼저 적어 주세요!', 'error');
+    return runAI('jujae', { action: 'draft', area: '주제선택', memo, keywords: [], length: lengthChoice.jujae });
+  }
+
   if (type === 'haengteuk') {
     const memo = document.getElementById('haengteukMemo').value.trim();
     const traits = Array.from(selectedHaengteukTraits);
@@ -1272,12 +1323,13 @@ function clearChecker() {
 // 9. 탭 5: 북마크 (localStorage + JSON 백업/복원, 영역별 필터·묶어 보기)
 // =========================================================================
 const STORAGE_KEY = 'saenggibu_mate_2026_bookmarks_v1';
-const BM_AREAS = ['교과 세특', '자율·자치활동', '동아리활동', '진로활동', '행동특성 및 종합의견'];
+const BM_AREAS = ['교과 세특', '자율·자치활동', '동아리활동', '진로활동', '자유학기 주제선택', '행동특성 및 종합의견'];
 const BM_AREA_STYLE = {
   '교과 세특': { color: 'bg-skyPouch', icon: '📘' },
   '자율·자치활동': { color: 'bg-sunPouch', icon: '🗳️' },
   '동아리활동': { color: 'bg-apricotPouch', icon: '🎨' },
   '진로활동': { color: 'bg-amber-200', icon: '🧭' },
+  '자유학기 주제선택': { color: 'bg-mintPouch', icon: '🧩' },
   '행동특성 및 종합의견': { color: 'bg-pinkPouch', icon: '🩷' },
   '기타': { color: 'bg-butterPouch', icon: '📎' },
 };
@@ -1580,6 +1632,7 @@ window.addEventListener('DOMContentLoaded', () => {
   renderSoftBank();
   initSeteukChips();
   renderCcPick();
+  renderJujaeChips();
   switchChangcheSub('자율·자치활동'); // 분량 선택 버튼도 여기서 그려진다
   renderHaengteukChips();
   renderBookmarkFilters();
