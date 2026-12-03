@@ -162,9 +162,6 @@
         <button data-tab="changche" role="tab" class="tab-btn pouch-btn shrink-0 px-4 py-2.5 rounded-2xl font-display text-sm sm:text-base flex items-center gap-2 bg-white text-ink">
           <span>🧡</span><span>창체 특기사항</span>
         </button>
-        <button data-tab="jujae" role="tab" class="tab-btn pouch-btn shrink-0 px-4 py-2.5 rounded-2xl font-display text-sm sm:text-base flex items-center gap-2 bg-white text-ink">
-          <span>🧩</span><span>주제선택</span>
-        </button>
         <button data-tab="officer" role="tab" class="tab-btn pouch-btn shrink-0 px-4 py-2.5 rounded-2xl font-display text-sm sm:text-base flex items-center gap-2 bg-white text-ink">
           <span>🎖️</span><span>임원 기록</span>
         </button>
@@ -189,6 +186,11 @@
     <!-- TAB 1: 교과 세특 -->
     <!-- ============================================================ -->
     <section id="tab-seteuk" class="tab-panel space-y-5">
+      <div class="pouch-card rounded-3xl bg-white p-3 flex flex-wrap items-center gap-2">
+        <span class="font-display text-sm px-1">무엇을 쓰시나요?</span>
+        <button type="button" onclick="switchMainTab('seteuk')" aria-pressed="true" class="px-4 py-2 rounded-xl border-2 border-ink font-display text-sm bg-skyPouch shadow-[2px_2px_0px_#222]">📘 교과 세특</button>
+        <button type="button" onclick="switchMainTab('jujae')" aria-pressed="false" class="px-4 py-2 rounded-xl border-2 border-ink font-display text-sm bg-white hover:bg-cream">🧩 자유학기 주제선택</button>
+      </div>
       <div class="pouch-card rounded-3xl bg-skyPouch p-5 sm:p-6">
         <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
           <div class="flex items-start gap-4">
@@ -511,6 +513,11 @@
     <!-- ============================================================ -->
 <!-- TAB: 주제선택 (자유학기) -->
     <section id="tab-jujae" class="tab-panel hidden space-y-5">
+      <div class="pouch-card rounded-3xl bg-white p-3 flex flex-wrap items-center gap-2">
+        <span class="font-display text-sm px-1">무엇을 쓰시나요?</span>
+        <button type="button" onclick="switchMainTab('seteuk')" aria-pressed="false" class="px-4 py-2 rounded-xl border-2 border-ink font-display text-sm bg-white hover:bg-cream">📘 교과 세특</button>
+        <button type="button" onclick="switchMainTab('jujae')" aria-pressed="true" class="px-4 py-2 rounded-xl border-2 border-ink font-display text-sm bg-skyPouch shadow-[2px_2px_0px_#222]">🧩 자유학기 주제선택</button>
+      </div>
       <div class="pouch-card rounded-3xl bg-mintPouch p-5 sm:p-6">
         <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
           <div>

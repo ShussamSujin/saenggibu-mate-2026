@@ -719,10 +719,13 @@ function switchMainTab(tabId) {
     b.classList.add('bg-white');
     b.setAttribute('aria-selected', String(b.dataset.tab === tabId));
   });
-  const activeBtn = document.querySelector(`.tab-btn[data-tab="${tabId}"]`);
+  // 주제선택은 교과 세특 탭 안에서 고르는 화면이라 세특 탭 버튼을 켜 둔다.
+  const navId = tabId === 'jujae' ? 'seteuk' : tabId;
+  const activeBtn = document.querySelector(`.tab-btn[data-tab="${navId}"]`);
   if (activeBtn) {
+    activeBtn.setAttribute('aria-selected', 'true');
     activeBtn.classList.remove('bg-white');
-    activeBtn.classList.add(TAB_BG_MAP[tabId]);
+    activeBtn.classList.add(TAB_BG_MAP[navId]);
   }
 
   if (tabId === 'bookmarks') {
