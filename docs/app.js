@@ -685,6 +685,30 @@ function selectSeteukVersion(idx) {
 // =========================================================================
 let currentChangcheSub = '자율·자치활동';
 let selectedChangcheChips = new Set();
+
+// 활동 진행 방식: 실제로 한 방식만 AI가 서술하도록 서버에 함께 보낸다. (값은 functions/api/ai.js 의 MODES 와 같아야 함)
+const CHANGCHE_MODES = ['강연 청취', '영상 시청', '활동지 작성', '토의·토론', '발표', '체험·실습', '캠페인·행사 참여'];
+const LECTURE_MODES = ['강연 청취', '영상 시청', '활동지 작성'];
+// 자율·자치와 진로는 강연·영상 시청 후 활동지 작성이 대부분이라 기본으로 선택해 둔다.
+const changcheModesBySub = {
+  '자율·자치활동': new Set(LECTURE_MODES),
+  '동아리활동': new Set(),
+  '진로활동': new Set(LECTURE_MODES),
+};
+
+function renderChangcheModeChips() {
+  const selected = changcheModesBySub[currentChangcheSub];
+  document.getElementById('changcheModeChips').innerHTML = CHANGCHE_MODES
+    .map(m => chipButton(m, selected.has(m), `toggleChangcheMode('${m}')`, 'bg-mintPouch'))
+    .join('');
+}
+
+function toggleChangcheMode(mode) {
+  const selected = changcheModesBySub[currentChangcheSub];
+  if (selected.has(mode)) selected.delete(mode);
+  else selected.add(mode);
+  renderChangcheModeChips();
+}
 let activeJayulBankCat = JAYUL_TEMPLATE_BANK[0].category;
 let isJayulBankOpen = true;
 
@@ -766,6 +790,7 @@ function switchChangcheSub(sub) {
   document.getElementById('jayulTemplateBankPanel').classList.toggle('hidden', sub !== '자율·자치활동');
 
   renderChangcheChips();
+  renderChangcheModeChips();
   renderLengthPickers();
   handleLiveEditorChange('changche', cfg.limit);
 }
@@ -890,6 +915,7 @@ function generateDraft(type) {
     return runAI('changche', {
       action: 'draft', area: currentChangcheSub, memo,
       keywords: Array.from(selectedChangcheChips), length: lengthChoice.changche,
+      modes: Array.from(changcheModesBySub[currentChangcheSub]),
     });
   }
 
