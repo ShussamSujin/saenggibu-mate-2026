@@ -850,7 +850,7 @@
               <input
                 id="bookmarkSearchInput"
                 type="text"
-                placeholder="제목, 메모, 문구 검색..."
+                placeholder="학생 이름, 제목, 문구 검색..."
                 aria-label="북마크 검색"
                 oninput="renderBookmarks()"
                 class="w-full pl-9 pr-3 py-2 rounded-xl border-2 border-ink bg-cream focus:outline-none focus:bg-white text-sm"
@@ -861,6 +861,7 @@
               <option value="newest">최근 저장순</option>
               <option value="oldest">오래된 순</option>
               <option value="title">제목순</option>
+              <option value="student">학생 이름순</option>
             </select>
           </div>
         </div>
@@ -920,6 +921,11 @@
             <option value="진로활동">진로활동</option>
             <option value="행동특성 및 종합의견">행동특성 및 종합의견</option>
           </select>
+        </div>
+        <div>
+          <label for="bmStudent" class="block font-display text-sm mb-1">학생 이름 <span class="font-sans text-xs text-neutral-500">(선택)</span></label>
+          <input id="bmStudent" type="text" maxlength="30" placeholder="예: 3학년 2반 홍길동" autocomplete="off" class="w-full px-3 py-2 rounded-xl border-2 border-ink bg-white text-sm" />
+          <p class="mt-1 text-xs text-neutral-500">이름은 이 컴퓨터의 브라우저에만 저장되고 AI나 서버로 보내지 않습니다. 여럿이 쓰는 컴퓨터에서는 적지 마세요. 북마크를 내보낸 파일에는 이름이 함께 들어갑니다.</p>
         </div>
         <div>
           <label for="bmTitle" class="block font-display text-sm mb-1">제목 / 메모 (검색용)</label>

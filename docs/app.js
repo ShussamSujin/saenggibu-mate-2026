@@ -1219,7 +1219,7 @@ function bookmarkQuery() {
 }
 
 function matchesQuery(item, query) {
-  return !query || String(item.title || '').toLowerCase().includes(query) || item.content.toLowerCase().includes(query);
+  return !query || String(item.student || '').toLowerCase().includes(query) || String(item.title || '').toLowerCase().includes(query) || item.content.toLowerCase().includes(query);
 }
 
 // 영역별 필터 버튼 (영역마다 저장 개수 표시)
@@ -1268,6 +1268,7 @@ function bookmarkCardHtml(item) {
           </div>
           <span class="text-xs text-neutral-500">${escapeHtml(item.createdAt || '')}</span>
         </div>
+        ${item.student ? `<div><span class="inline-block px-2.5 py-0.5 rounded-full bg-ink text-white font-display text-xs">👤 ${escapeHtml(item.student)}</span></div>` : ''}
         <h4 class="font-display text-lg text-ink">${escapeHtml(item.title || '')}</h4>
         <p class="text-sm text-neutral-800 leading-relaxed whitespace-pre-wrap break-words bg-cream p-3 rounded-2xl border border-ink/20">${escapeHtml(item.content)}</p>
       </div>
@@ -1289,6 +1290,7 @@ function renderBookmarks() {
   let filtered = all.filter(item => matchesQuery(item, query) && (activeBmFilter === '전체' || bmArea(item) === activeBmFilter));
   if (sort === 'oldest') filtered = filtered.slice().reverse();
   else if (sort === 'title') filtered = filtered.slice().sort((a, b) => String(a.title || '').localeCompare(String(b.title || ''), 'ko'));
+  else if (sort === 'student') filtered = filtered.slice().sort((a, b) => (a.student ? 0 : 1) - (b.student ? 0 : 1) || String(a.student || '').localeCompare(String(b.student || ''), 'ko'));
 
   const summary = document.getElementById('bookmarkResultSummary');
   const grid = document.getElementById('bookmarksGrid');
@@ -1338,10 +1340,11 @@ function openSaveBookmarkModal(defaultCategory, sourceTextareaId) {
   document.getElementById('bmEditId').value = '';
   document.getElementById('bookmarkModalTitle').textContent = '⭐ 북마크 저장하기';
   document.getElementById('bmCategory').value = BM_AREAS.includes(defaultCategory) ? defaultCategory : '교과 세특';
+  document.getElementById('bmStudent').value = '';
   document.getElementById('bmTitle').value = '';
   document.getElementById('bmContent').value = content;
   openModal('bookmarkModal');
-  document.getElementById('bmTitle').focus();
+  document.getElementById('bmStudent').focus();
 }
 
 function openEditBookmarkModal(id) {
@@ -1350,6 +1353,7 @@ function openEditBookmarkModal(id) {
   document.getElementById('bmEditId').value = item.id;
   document.getElementById('bookmarkModalTitle').textContent = '✏️ 북마크 수정하기';
   document.getElementById('bmCategory').value = BM_AREAS.includes(item.category) ? item.category : '교과 세특';
+  document.getElementById('bmStudent').value = item.student || '';
   document.getElementById('bmTitle').value = item.title || '';
   document.getElementById('bmContent').value = item.content;
   openModal('bookmarkModal');
@@ -1367,6 +1371,7 @@ function newBookmarkId() {
 function saveBookmarkFromModal() {
   const editId = document.getElementById('bmEditId').value;
   const category = document.getElementById('bmCategory').value;
+  const student = document.getElementById('bmStudent').value.trim();
   const title = document.getElementById('bmTitle').value.trim() || `${category} 문구`;
   const content = document.getElementById('bmContent').value.trim();
   if (!content) return showToast('저장할 문구를 입력해 주세요!', 'error');
@@ -1374,10 +1379,10 @@ function saveBookmarkFromModal() {
   const list = getBookmarks();
   if (editId) {
     const idx = list.findIndex(b => b.id === editId);
-    if (idx !== -1) list[idx] = { ...list[idx], category, title, content };
+    if (idx !== -1) list[idx] = { ...list[idx], category, student, title, content };
     showToast('북마크가 수정되었습니다!');
   } else {
-    list.unshift({ id: newBookmarkId(), category, title, content, createdAt: todayStamp() });
+    list.unshift({ id: newBookmarkId(), category, student, title, content, createdAt: todayStamp() });
     showToast(`'${category}' 영역에 저장되었습니다!`);
   }
 
@@ -1449,6 +1454,7 @@ function importBookmarks(event) {
         added.push({
           id,
           category,
+          student: typeof x.student === 'string' ? x.student.trim().slice(0, 30) : '',
           title: typeof x.title === 'string' && x.title.trim() ? x.title.trim().slice(0, 80) : '불러온 문구',
           content: x.content,
           createdAt: typeof x.createdAt === 'string' ? x.createdAt.slice(0, 20) : '',
