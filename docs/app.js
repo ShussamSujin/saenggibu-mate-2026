@@ -815,6 +815,33 @@ function renderOfficerPresets() {
   ).join('');
 }
 
+function renderOfficerBank() {
+  document.getElementById('officerBankCards').innerHTML = OFFICER_TEMPLATE_BANK.map((item, idx) => `
+    <div class="rounded-2xl border-2 border-ink bg-cream p-3.5 flex flex-col justify-between gap-2.5">
+      <div class="space-y-1.5">
+        <span class="inline-block px-2 py-0.5 rounded-lg bg-white border border-ink font-display text-xs text-ink">${escapeHtml(item.tag)}</span>
+        <p class="text-xs sm:text-sm text-neutral-800 leading-relaxed">${escapeHtml(item.text)}</p>
+      </div>
+      <div class="flex flex-wrap gap-1.5 pt-1">
+        <button type="button" onclick="copyToClipboard(OFFICER_TEMPLATE_BANK[${idx}].text)" class="pouch-btn bg-white hover:bg-sunPouch px-2.5 py-1 rounded-xl font-display text-xs">📋 복사</button>
+        <button type="button" onclick="sendOfficerTemplateToChangche(${idx})" class="pouch-btn bg-sunPouch hover:bg-[#f5cf3d] px-2.5 py-1 rounded-xl font-display text-xs">🧡 자율 및 자치 메모에 담기</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function sendOfficerTemplateToChangche(idx) {
+  const item = OFFICER_TEMPLATE_BANK[idx];
+  if (!item) return;
+  switchMainTab('changche');
+  switchChangcheSub('자율·자치활동');
+  const memo = document.getElementById('changcheMemo');
+  memo.value = memo.value.trim() ? `${memo.value.trim()}
+${item.text}` : item.text;
+  memo.focus();
+  showToast('임원 학생용 문구를 자율 및 자치 메모에 담았습니다.');
+}
+
 function insertOfficerPresetByIndex(i) {
   const p = OFFICER_PRESETS[i];
   insertOfficerPreset(p.term, p.scope || null);
@@ -1328,6 +1355,7 @@ window.addEventListener('DOMContentLoaded', () => {
   document.getElementById('guideModalBody').innerHTML = GUIDE_HTML;
   renderEditorActions();
   renderOfficerPresets();
+  renderOfficerBank();
   initSeteukChips();
   renderJayulBank();
   switchChangcheSub('자율·자치활동'); // 분량 선택 버튼도 여기서 그려진다
