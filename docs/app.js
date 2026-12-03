@@ -817,70 +817,108 @@ function toggleChangcheMode(mode) {
   else selected.add(mode);
   renderChangcheModeChips();
 }
+// ① 활동 고르기: 자율·자치는 교육별 문구, 동아리는 우리 학교 동아리, 진로는 진로 활동 목록에서 고른다.
 let activeJayulBankCat = JAYUL_TEMPLATE_BANK[0].category;
-let isJayulBankOpen = false;
+const pickedJayul = new Set();      // 'gi-idx'
+let pickedClub = '';                // 동아리 이름
+const pickedCareer = new Set();     // 진로 활동 문구
+const pickedAttitudes = new Set();  // 참여 모습
 
 function getChangcheLimit() {
   return CHANGCHE_CONFIG[currentChangcheSub].limit;
 }
 
-function toggleJayulBank() {
-  isJayulBankOpen = !isJayulBankOpen;
-  document.getElementById('jayulBankBody').classList.toggle('hidden', !isJayulBankOpen);
-  document.getElementById('toggleJayulBankBtn').textContent = isJayulBankOpen ? '🔼 접기' : `🔽 펼치기 (${JAYUL_TEMPLATE_BANK.length}개 영역)`;
-}
+function renderCcPick() {
+  const body = document.getElementById('ccPickBody');
+  const help = document.getElementById('ccPickHelp');
+  const title = document.getElementById('ccPickTitle');
+  const sum = document.getElementById('ccPickedSummary');
 
-function openJayulBank() {
-  if (!isJayulBankOpen) toggleJayulBank();
-  document.getElementById('jayulTemplateBankPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
-}
+  if (currentChangcheSub === '자율·자치활동') {
+    title.textContent = '학생이 참여한 교육과 활동 고르기';
+    help.innerHTML = '교육 종류를 누르고 학생에게 맞는 문구를 고르세요. 여러 교육에서 여러 개를 골라도 됩니다. <strong class="text-red-700">그 교육이 있던 날 결석한 학생에게는 고르지 마세요.</strong>';
+    const gi = Math.max(0, JAYUL_TEMPLATE_BANK.findIndex(g => g.category === activeJayulBankCat));
+    body.innerHTML = `
+      <div class="flex flex-wrap gap-1.5">${JAYUL_TEMPLATE_BANK.map((g, i) => {
+        const active = i === gi;
+        const n = g.items.filter((_, idx) => pickedJayul.has(`${i}-${idx}`)).length;
+        return `<button type="button" onclick="selectJayulBankCat(${i})" aria-pressed="${active}" class="px-3 py-1.5 rounded-xl border-2 border-ink font-display text-xs transition ${active ? 'bg-sunPouch shadow-[2px_2px_0px_#222]' : 'bg-cream hover:bg-white'}">${escapeHtml(g.category)}${n ? ` <span class="ml-1 px-1.5 rounded-full bg-ink text-white font-sans">${n}</span>` : ''}</button>`;
+      }).join('')}</div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">${JAYUL_TEMPLATE_BANK[gi].items.map((item, idx) => {
+        const on = pickedJayul.has(`${gi}-${idx}`);
+        return `<button type="button" onclick="toggleJayulPick(${gi}, ${idx})" aria-pressed="${on}" class="text-left rounded-2xl border-2 border-ink p-3.5 space-y-1.5 transition ${on ? 'bg-sunPouch shadow-[3px_3px_0px_#222]' : 'bg-cream hover:bg-white'}">
+          <span class="inline-block px-2 py-0.5 rounded-lg bg-white border border-ink font-display text-xs">${on ? '✅ 골랐음' : '⬜ 고르기'} · ${escapeHtml(item.tag)}</span>
+          <span class="block text-xs sm:text-sm text-neutral-800 leading-relaxed">${escapeHtml(item.text)}</span>
+        </button>`;
+      }).join('')}</div>`;
+    const picked = Array.from(pickedJayul).map(k => { const [g, i] = k.split('-').map(Number); return JAYUL_TEMPLATE_BANK[g].items[i].tag; });
+    sum.innerHTML = picked.length
+      ? `<strong>고른 활동 ${picked.length}개:</strong> ${picked.map(escapeHtml).join(', ')} <button type="button" onclick="pickedJayul.clear();renderCcPick()" class="ml-1 underline font-bold">모두 지우기</button>`
+      : '아직 고른 활동이 없습니다. 위에서 학생이 참여한 교육을 골라 주세요.';
+  } else if (currentChangcheSub === '동아리활동') {
+    title.textContent = '학생의 동아리 고르기';
+    help.textContent = '우리 학교 동아리 목록에서 고르면 그 동아리에서 한 활동이 초안에 반영됩니다.';
+    const club = CLUB_LIST.find(c => c.name === pickedClub);
+    body.innerHTML = `
+      <select id="clubSelect" onchange="pickedClub=this.value;renderCcPick()" aria-label="동아리 선택" class="w-full sm:w-96 px-3 py-2.5 rounded-xl border-2 border-ink bg-white font-bold text-sm">
+        <option value="">동아리를 골라 주세요 (${CLUB_LIST.length}개)</option>
+        ${CLUB_LIST.map(c => `<option value="${escapeHtml(c.name)}" ${c.name === pickedClub ? 'selected' : ''}>${escapeHtml(c.name)} (${escapeHtml(c.grades)})</option>`).join('')}
+      </select>`;
+    sum.innerHTML = club
+      ? `<strong>${escapeHtml(club.name)}에서 한 활동:</strong> ${escapeHtml(club.desc)}<br/><span class="text-neutral-500">동아리 전체가 한 활동입니다. 이 학생이 맡은 역할이나 만든 작품이 있으면 아래 ②의 더 적고 싶은 내용에 적어 주세요.</span>`
+      : '아직 고른 동아리가 없습니다.';
+  } else {
+    title.textContent = '학생이 참여한 진로 활동 고르기';
+    help.innerHTML = '학생이 실제로 참여한 활동을 모두 고르세요. <strong class="text-red-700">결석한 날의 활동은 고르지 마세요.</strong>';
+    body.innerHTML = `<div class="flex flex-wrap gap-2">${CAREER_ACTIVITIES.map((a, i) =>
+      chipButton(a, pickedCareer.has(a), `toggleCareerPick(${i})`, 'bg-sunPouch')).join('')}</div>`;
+    sum.innerHTML = pickedCareer.size ? `<strong>고른 활동 ${pickedCareer.size}개</strong>` : '아직 고른 활동이 없습니다.';
+  }
 
-function renderJayulBank() {
-  const catsWrap = document.getElementById('jayulBankCats');
-  const cardsWrap = document.getElementById('jayulBankCards');
-
-  catsWrap.innerHTML = JAYUL_TEMPLATE_BANK.map((group, gi) => {
-    const active = group.category === activeJayulBankCat;
-    return `<button type="button" onclick="selectJayulBankCat(${gi})" aria-pressed="${active}" class="px-3 py-1.5 rounded-xl border-2 border-ink font-display text-xs transition ${active ? 'bg-sunPouch shadow-[2px_2px_0px_#222]' : 'bg-cream hover:bg-white'}">${escapeHtml(group.category)}</button>`;
-  }).join('');
-
-  const gi = Math.max(0, JAYUL_TEMPLATE_BANK.findIndex(g => g.category === activeJayulBankCat));
-  cardsWrap.innerHTML = JAYUL_TEMPLATE_BANK[gi].items.map((item, idx) => `
-    <div class="rounded-2xl border-2 border-ink bg-cream p-3.5 flex flex-col justify-between gap-2.5">
-      <div class="space-y-1.5">
-        <div class="flex flex-wrap items-center justify-between gap-1.5">
-          <span class="px-2 py-0.5 rounded-lg bg-white border border-ink font-display text-xs text-ink">${escapeHtml(item.tag)}</span>
-          <span class="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-400">✓ ${escapeHtml(item.fixNote)}</span>
-        </div>
-        <p class="text-xs sm:text-sm text-neutral-800 leading-relaxed">${escapeHtml(item.text)}</p>
-      </div>
-      <div class="flex flex-wrap gap-1.5 pt-1">
-        <button type="button" onclick="appendJayulTemplate(${gi}, ${idx}, 'memo')" class="pouch-btn bg-sunPouch hover:bg-[#f5cf3d] px-2.5 py-1 rounded-xl font-display text-xs">➕ 메모에 담기</button>
-        <button type="button" onclick="appendJayulTemplate(${gi}, ${idx}, 'output')" class="pouch-btn bg-white hover:bg-mintPouch px-2.5 py-1 rounded-xl font-display text-xs">📝 초안에 그대로 넣기</button>
-      </div>
-    </div>
-  `).join('');
+  document.getElementById('ccAttitudeChips').innerHTML = CHANGCHE_ATTITUDES.map((a, i) =>
+    chipButton(a, pickedAttitudes.has(a), `toggleAttitudePick(${i})`, 'bg-sunPouch')).join('');
 }
 
 function selectJayulBankCat(gi) {
   activeJayulBankCat = JAYUL_TEMPLATE_BANK[gi].category;
-  renderJayulBank();
+  renderCcPick();
 }
 
-function appendJayulTemplate(gi, idx, target) {
-  const item = JAYUL_TEMPLATE_BANK[gi]?.items[idx];
-  if (!item) return;
-  if (target === 'memo') {
-    const memoEl = document.getElementById('changcheMemo');
-    memoEl.value = memoEl.value.trim() ? `${memoEl.value.trim()}\n${item.text}` : item.text;
-    showToast(`"${item.tag}" 문구를 ① 메모 칸에 담았습니다. 다 담았으면 ② AI 초안 만들기를 누르세요.`);
-  } else {
-    if (aiBusy) return showToast('AI 작업이 끝난 뒤 넣어 주세요.', 'error');
-    const outEl = document.getElementById('changcheOutput');
-    outEl.value = outEl.value.trim() ? `${outEl.value.trim()} ${item.text}` : item.text;
-    handleLiveEditorChange('changche', getChangcheLimit());
-    showToast(`"${item.tag}" 문구를 초안에 바로 넣었습니다!`);
+function toggleJayulPick(gi, idx) {
+  const k = `${gi}-${idx}`;
+  if (pickedJayul.has(k)) pickedJayul.delete(k); else pickedJayul.add(k);
+  renderCcPick();
+}
+
+function toggleCareerPick(i) {
+  const a = CAREER_ACTIVITIES[i];
+  if (pickedCareer.has(a)) pickedCareer.delete(a); else pickedCareer.add(a);
+  renderCcPick();
+}
+
+function toggleAttitudePick(i) {
+  const a = CHANGCHE_ATTITUDES[i];
+  if (pickedAttitudes.has(a)) pickedAttitudes.delete(a); else pickedAttitudes.add(a);
+  renderCcPick();
+}
+
+// 고른 내용과 덧붙인 메모를 AI에 보낼 자료로 합친다.
+function buildChangcheMemo() {
+  const extra = document.getElementById('changcheMemo').value.trim();
+  const parts = [];
+  if (currentChangcheSub === '자율·자치활동') {
+    const texts = Array.from(pickedJayul).sort().map(k => { const [g, i] = k.split('-').map(Number); return JAYUL_TEMPLATE_BANK[g].items[i].text; });
+    if (texts.length) parts.push(`[학생이 참여한 활동]\n${texts.join('\n')}`);
+  } else if (currentChangcheSub === '동아리활동') {
+    const club = CLUB_LIST.find(c => c.name === pickedClub);
+    if (club) parts.push(`[동아리 전체가 한 활동]\n${club.desc}`);
+  } else if (pickedCareer.size) {
+    parts.push(`[학생이 참여한 진로 활동]\n${Array.from(pickedCareer).join('\n')}`);
   }
+  const hasActivity = parts.length > 0 || !!extra;
+  if (pickedAttitudes.size) parts.push(`[교사가 본 학생의 참여 모습]\n${Array.from(pickedAttitudes).join(', ')}`);
+  if (extra) parts.push(`[교사 메모]\n${extra}`);
+  return hasActivity ? parts.join('\n\n') : '';
 }
 
 function switchChangcheSub(sub) {
@@ -900,8 +938,7 @@ function switchChangcheSub(sub) {
   document.getElementById('changcheCautionBox').innerHTML = cfg.cautionHtml;
   document.getElementById('changcheMemo').placeholder = cfg.memoPlaceholder;
   document.getElementById('officerLinkHint').classList.toggle('hidden', sub !== '자율·자치활동');
-  document.getElementById('jayulTemplateBankPanel').classList.toggle('hidden', sub !== '자율·자치활동');
-  document.getElementById('openJayulBankBtn').classList.toggle('hidden', sub !== '자율·자치활동');
+  renderCcPick();
 
   renderChangcheChips();
   renderChangcheModeChips();
@@ -1010,8 +1047,22 @@ function insertAtCursor(textarea, text) {
 }
 
 function loadChangcheExample() {
-  document.getElementById('changcheMemo').value = CHANGCHE_CONFIG[currentChangcheSub].example;
-  showToast(`${currentChangcheSub} 예시 메모를 불러왔습니다!`);
+  pickedAttitudes.clear();
+  if (currentChangcheSub === '자율·자치활동') {
+    pickedJayul.clear();
+    ['0-1', '2-1', '3-0'].forEach(k => pickedJayul.add(k));
+    ['성실하게 참여함', '활동지를 꼼꼼히 작성함'].forEach(a => pickedAttitudes.add(a));
+  } else if (currentChangcheSub === '동아리활동') {
+    pickedClub = CLUB_LIST[11].name;
+    ['맡은 역할을 끝까지 해냄', '작품이나 결과물을 끝까지 완성함'].forEach(a => pickedAttitudes.add(a));
+  } else {
+    pickedCareer.clear();
+    [CAREER_ACTIVITIES[0], CAREER_ACTIVITIES[2]].forEach(a => pickedCareer.add(a));
+    ['활동지를 꼼꼼히 작성함'].forEach(a => pickedAttitudes.add(a));
+  }
+  document.getElementById('changcheMemo').value = '';
+  renderCcPick();
+  showToast('예시로 골라 두었습니다. ② AI 초안 만들기를 눌러 보세요.');
 }
 
 // =========================================================================
@@ -1109,8 +1160,8 @@ function generateDraft(type) {
   }
 
   if (type === 'changche') {
-    const memo = document.getElementById('changcheMemo').value.trim();
-    if (!memo) return showToast('학생 역할 및 관찰 내용을 먼저 입력해 주세요!', 'error');
+    const memo = buildChangcheMemo();
+    if (!memo) return showToast('① 에서 학생이 참여한 활동을 먼저 골라 주세요!', 'error');
     return runAI('changche', {
       action: 'draft', area: currentChangcheSub, memo,
       keywords: Array.from(selectedChangcheChips), length: lengthChoice.changche,
@@ -1516,7 +1567,7 @@ window.addEventListener('DOMContentLoaded', () => {
   renderOfficerBank();
   renderSoftBank();
   initSeteukChips();
-  renderJayulBank();
+  renderCcPick();
   switchChangcheSub('자율·자치활동'); // 분량 선택 버튼도 여기서 그려진다
   renderHaengteukChips();
   renderBookmarkFilters();
