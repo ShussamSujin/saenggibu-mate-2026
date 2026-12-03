@@ -275,7 +275,7 @@ function cancelAI() {
   if (aiBusy) aiBusy.controller.abort();
 }
 
-// AI 작업 실행: 글자가 오는 대로 편집기에 흘려 넣고, 혼잡 시 자동 재시도한다.
+// AI 작업 실행: 글자가 오는 대로 편집기에 흘려 넣고 혼잡 시 자동 재시도한다.
 async function runAI(key, payload, { successMessage, onDone } = {}) {
   if (aiBusy) {
     showToast('다른 AI 작업이 진행 중입니다. 끝난 뒤 다시 눌러 주세요.', 'error');
@@ -652,7 +652,7 @@ function loadSeteukExample() {
   selectedSeteukKeywords = new Set(['논리적 발표', '자료 분석', '협력적 소통']);
   initSeteukChips();
   document.getElementById('seteukMemo').value =
-    '주장하는 글쓰기 단원에서 학교 내 분리배출 실태를 직접 조사하고 통계 자료를 인용해 설득력 있는 글을 완성함. 모둠 토의에서 친구들의 반론을 메모하며 경청하고, 핵심 논거를 알기 쉽게 정리하여 발표하는 모습이 돋보임.';
+    '주장하는 글쓰기 단원에서 학교 내 분리배출 실태를 직접 조사하고 통계 자료를 인용해 설득력 있는 글을 완성함. 모둠 토의에서 친구들의 반론을 메모하며 경청하고 핵심 논거를 알기 쉽게 정리하여 발표하는 모습이 돋보임.';
   showToast('교과 세특 예시 메모를 불러왔습니다!');
 }
 
@@ -927,7 +927,7 @@ function loadHaengteukExample() {
   selectedHaengteukTraits = new Set(['따뜻한 배려심', '솔선수범', '꾸준한 발전']);
   renderHaengteukChips();
   document.getElementById('haengteukMemo').value =
-    '평소 밝은 미소로 친구들을 먼저 챙기며, 학급 청소와 배식 도우미 활동에서 궂은일을 마다하지 않고 묵묵히 완수함. 학기 초 발표에 다소 소극적이었으나 점차 자신감을 얻어 모둠 활동에서 자신의 의견을 차분히 전하는 성장을 보임.';
+    '평소 밝은 미소로 친구들을 먼저 챙기며 학급 청소와 배식 도우미 활동에서 궂은일을 마다하지 않고 묵묵히 완수함. 학기 초 발표에 다소 소극적이었으나 점차 자신감을 얻어 모둠 활동에서 자신의 의견을 차분히 전하는 성장을 보임.';
   showToast('행특 예시 메모를 불러왔습니다!');
 }
 
