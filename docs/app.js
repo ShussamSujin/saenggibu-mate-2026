@@ -711,7 +711,7 @@ function toggleChangcheMode(mode) {
   renderChangcheModeChips();
 }
 let activeJayulBankCat = JAYUL_TEMPLATE_BANK[0].category;
-let isJayulBankOpen = true;
+let isJayulBankOpen = false;
 
 function getChangcheLimit() {
   return CHANGCHE_CONFIG[currentChangcheSub].limit;
@@ -721,6 +721,11 @@ function toggleJayulBank() {
   isJayulBankOpen = !isJayulBankOpen;
   document.getElementById('jayulBankBody').classList.toggle('hidden', !isJayulBankOpen);
   document.getElementById('toggleJayulBankBtn').textContent = isJayulBankOpen ? '🔼 접기' : `🔽 펼치기 (${JAYUL_TEMPLATE_BANK.length}개 영역)`;
+}
+
+function openJayulBank() {
+  if (!isJayulBankOpen) toggleJayulBank();
+  document.getElementById('jayulTemplateBankPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function renderJayulBank() {
@@ -743,8 +748,8 @@ function renderJayulBank() {
         <p class="text-xs sm:text-sm text-neutral-800 leading-relaxed">${escapeHtml(item.text)}</p>
       </div>
       <div class="flex flex-wrap gap-1.5 pt-1">
-        <button type="button" onclick="appendJayulTemplate(${gi}, ${idx}, 'memo')" class="pouch-btn bg-sunPouch hover:bg-[#f5cf3d] px-2.5 py-1 rounded-xl font-display text-xs">➕ 메모에 담기 (AI 조합용)</button>
-        <button type="button" onclick="appendJayulTemplate(${gi}, ${idx}, 'output')" class="pouch-btn bg-white hover:bg-mintPouch px-2.5 py-1 rounded-xl font-display text-xs">📝 초안에 바로 넣기</button>
+        <button type="button" onclick="appendJayulTemplate(${gi}, ${idx}, 'memo')" class="pouch-btn bg-sunPouch hover:bg-[#f5cf3d] px-2.5 py-1 rounded-xl font-display text-xs">➕ 메모에 담기</button>
+        <button type="button" onclick="appendJayulTemplate(${gi}, ${idx}, 'output')" class="pouch-btn bg-white hover:bg-mintPouch px-2.5 py-1 rounded-xl font-display text-xs">📝 초안에 그대로 넣기</button>
       </div>
     </div>
   `).join('');
@@ -761,7 +766,7 @@ function appendJayulTemplate(gi, idx, target) {
   if (target === 'memo') {
     const memoEl = document.getElementById('changcheMemo');
     memoEl.value = memoEl.value.trim() ? `${memoEl.value.trim()}\n${item.text}` : item.text;
-    showToast(`"${item.tag}" 문구를 메모에 담았습니다! 여러 개 담아 AI로 연결해 보세요.`);
+    showToast(`"${item.tag}" 문구를 ① 메모 칸에 담았습니다. 다 담았으면 ② AI 초안 만들기를 누르세요.`);
   } else {
     if (aiBusy) return showToast('AI 작업이 끝난 뒤 넣어 주세요.', 'error');
     const outEl = document.getElementById('changcheOutput');
@@ -789,6 +794,7 @@ function switchChangcheSub(sub) {
   document.getElementById('changcheMemo').placeholder = cfg.memoPlaceholder;
   document.getElementById('officerLinkHint').classList.toggle('hidden', sub !== '자율·자치활동');
   document.getElementById('jayulTemplateBankPanel').classList.toggle('hidden', sub !== '자율·자치활동');
+  document.getElementById('openJayulBankBtn').classList.toggle('hidden', sub !== '자율·자치활동');
 
   renderChangcheChips();
   renderChangcheModeChips();

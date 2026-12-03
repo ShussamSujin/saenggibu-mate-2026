@@ -385,85 +385,79 @@
             </div>
           </div>
           <button type="button" onclick="loadChangcheExample()" class="pouch-btn bg-white hover:bg-butterPouch px-4 py-2 rounded-xl font-display text-sm shrink-0">
-            ✨ 예시 메모 채우기
+            ✨ 예시로 한번 해 보기
           </button>
         </div>
 
-        <div id="changcheCautionBox" class="mt-4 bg-red-50 border-2 border-red-500 rounded-2xl p-3.5 sm:p-4 text-sm"></div>
-      </div>
-
-      <!-- 자율·자치활동 10대 영역 문구 조합 은행 -->
-      <div id="jayulTemplateBankPanel" class="pouch-card rounded-3xl bg-white p-5 space-y-4">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <div class="flex items-center gap-2 flex-wrap">
-              <h3 class="font-display text-lg sm:text-xl text-ink">📚 자율·자치활동 10대 영역 안전한 문구 조합 은행</h3>
-              <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border-2 border-emerald-600 font-display text-xs">
-                기재요령 교정 완료 · 오탈자 제거
-              </span>
-            </div>
-            <p class="text-xs sm:text-sm text-neutral-700 mt-1">
-              기존 예시의 <strong class="text-red-600">~깨닫고 / ~다짐함 / ~생각함 / ~알게 됨 / ~이해함</strong>을 교사 관찰자 시점으로 모두 교정했습니다. 원하는 활동을 골라 <strong>메모에 여러 개 담아 AI로 풍성하게 연결</strong>해 보세요!
-            </p>
-          </div>
-          <button type="button" onclick="toggleJayulBank()" id="toggleJayulBankBtn" class="pouch-btn bg-sunPouch hover:bg-[#f5cf3d] px-3.5 py-1.5 rounded-xl font-display text-xs sm:text-sm shrink-0 self-start sm:self-center">
-            🔼 접기
-          </button>
+        <div class="mt-4 bg-white border-2 border-ink rounded-2xl p-3.5 sm:p-4">
+          <div class="font-display text-base mb-2">이렇게 쓰세요</div>
+          <ol class="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs sm:text-sm">
+            <li class="rounded-xl bg-cream border-2 border-ink p-2.5"><strong class="font-display">① 활동 적기</strong><br/>학생이 한 활동을 짧게 적습니다. 쓸 말이 없으면 예시 문구를 골라 담아도 됩니다.</li>
+            <li class="rounded-xl bg-cream border-2 border-ink p-2.5"><strong class="font-display">② AI 초안 만들기</strong><br/>주황색 버튼을 누르면 적은 내용을 생기부 문장으로 바꿔 줍니다.</li>
+            <li class="rounded-xl bg-cream border-2 border-ink p-2.5"><strong class="font-display">③ 확인하고 복사</strong><br/>초안을 읽고 사실과 다른 곳을 고친 뒤 복사해서 NEIS에 붙여 넣습니다.</li>
+          </ol>
+          <p class="mt-2.5 rounded-xl bg-red-50 border-2 border-red-500 px-3 py-2 text-xs sm:text-sm text-red-800"><strong>🚨 실제로 참여하지 않은 활동은 적으면 안 됩니다.</strong> 교육이나 행사가 있던 날에 학생이 결석하지 않았는지 출결을 먼저 확인해 주세요.</p>
         </div>
 
-        <div id="jayulBankBody" class="space-y-3">
-          <div id="jayulBankCats" class="flex flex-wrap gap-1.5"></div>
-          <div id="jayulBankCards" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
-        </div>
+        <details class="mt-3 bg-red-50 border-2 border-red-500 rounded-2xl p-3 text-sm">
+          <summary class="cursor-pointer font-display text-red-700">⚠️ 이 영역에서 꼭 지킬 주의사항 보기</summary>
+          <div id="changcheCautionBox" class="mt-3"></div>
+        </details>
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div class="lg:col-span-5 pouch-card rounded-3xl bg-white p-5 space-y-4">
           <h3 class="font-display text-xl flex items-center gap-2">
             <span class="w-7 h-7 rounded-lg bg-sunPouch border-2 border-ink flex items-center justify-center text-sm">1</span>
-            <span id="ccFormTitle">자율·자치활동 정보 입력</span>
+            <span>학생이 한 활동 적기</span>
+            <span id="ccFormTitle" class="hidden"></span>
           </h3>
 
-          <!-- 임원 재임기간 자동 삽입 도우미 (자율·자치활동 전용) -->
-          <div id="officerLinkHint" class="rounded-2xl border-2 border-dashed border-ink bg-cream px-3.5 py-2.5 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-2">
-            <span>🎖️ 학급·전교 임원인 학생만 재임기간을 적습니다. 문구는 <strong>임원 기록</strong> 탭에서 만드세요.</span>
+          <div>
+            <label for="changcheMemo" class="block text-xs sm:text-sm text-neutral-700 mb-1.5">어떤 교육이나 활동에서 학생이 무엇을 했는지 짧게 적어 주세요. 문장이 아니어도 됩니다. <span class="text-neutral-500">(학생 이름은 적지 마세요)</span></label>
+            <textarea
+              id="changcheMemo"
+              rows="6"
+              maxlength="3000"
+              placeholder=""
+              class="w-full p-3.5 rounded-2xl border-2 border-ink bg-cream focus:outline-none focus:bg-white text-sm leading-relaxed resize-y"
+            ></textarea>
+            <div class="mt-2 flex flex-wrap gap-2">
+              <button type="button" id="openJayulBankBtn" onclick="openJayulBank()" class="pouch-btn bg-white hover:bg-sunPouch px-3 py-1.5 rounded-xl font-display text-xs">📚 예시 문구에서 골라 담기</button>
+            </div>
+          </div>
+
+          <div id="officerLinkHint" class="rounded-2xl border-2 border-dashed border-ink bg-cream px-3.5 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2">
+            <span>🎖️ 임원인 학생이라면 <strong>임원 기록</strong> 탭에서 재임기간 문구를 먼저 만드세요.</span>
             <button type="button" onclick="switchMainTab('officer')" class="pouch-btn bg-sunPouch hover:bg-[#f5cf3d] px-3 py-1 rounded-xl font-display text-xs">임원 기록 탭 열기</button>
           </div>
 
-          <div>
-            <label class="block font-display text-sm mb-1.5">활동 유형 선택 (다중 선택)</label>
-            <div id="changcheChips" class="flex flex-wrap gap-2"></div>
-          </div>
-
-          <div>
-            <label for="changcheMemo" class="block font-display text-sm mb-1.5">학생 역할 및 관찰 메모 <span class="font-sans text-xs text-neutral-500">(학생 이름은 적지 마세요)</span></label>
-            <textarea
-              id="changcheMemo"
-              rows="5"
-              maxlength="3000"
-              placeholder="위 10대 영역 문구 은행에서 여러 활동을 담거나, 학생의 실제 역할과 참여 태도를 입력해 주세요."
-              class="w-full p-3.5 rounded-2xl border-2 border-ink bg-cream focus:outline-none focus:bg-white text-sm leading-relaxed resize-y"
-            ></textarea>
-          </div>
-
-          <div>
-            <div class="font-display text-sm mb-1.5">활동 진행 방식 <span class="font-sans text-xs text-neutral-500">(실제로 한 방식만 선택 · 선택한 방식대로만 서술합니다)</span></div>
-            <div id="changcheModeChips" class="flex flex-wrap gap-2"></div>
-            <p class="mt-1.5 text-xs text-neutral-500">예: 강연·영상 + 활동지를 고르면 '탐구함', '조사함' 대신 '강연을 듣고 ~을 활동지에 정리함'처럼 씁니다.</p>
-          </div>
-
-          <div data-length-picker="changche"></div>
+          <details class="rounded-2xl border-2 border-ink bg-cream p-3">
+            <summary class="cursor-pointer font-display text-sm">⚙️ 세부 설정 <span class="font-sans text-xs text-neutral-500">(그대로 두어도 됩니다)</span></summary>
+            <div class="mt-3 space-y-4">
+              <div>
+                <div class="font-display text-sm mb-1.5">활동 진행 방식 <span class="font-sans text-xs text-neutral-500">(실제로 한 방식만 켜 두세요)</span></div>
+                <div id="changcheModeChips" class="flex flex-wrap gap-2"></div>
+                <p class="mt-1.5 text-xs text-neutral-500">강연, 영상, 활동지만 켜 두면 탐구함이나 발표함 대신 영상을 시청하고 활동지에 정리함처럼 씁니다.</p>
+              </div>
+              <div>
+                <div class="font-display text-sm mb-1.5">강조할 키워드 <span class="font-sans text-xs text-neutral-500">(선택)</span></div>
+                <div id="changcheChips" class="flex flex-wrap gap-2"></div>
+              </div>
+              <div data-length-picker="changche"></div>
+            </div>
+          </details>
 
           <button id="generateChangcheBtn" type="button" onclick="generateDraft('changche')" class="ai-btn w-full pouch-btn bg-apricotPouch hover:bg-[#f9aa75] text-ink font-display text-lg py-3 rounded-2xl flex items-center justify-center gap-2">
             <span>🐾</span>
-            <span>AI 창체 특기사항 초안 생성하기</span>
+            <span>② AI 초안 만들기</span>
           </button>
         </div>
 
         <div class="lg:col-span-7 pouch-card rounded-3xl bg-white p-5 space-y-4">
           <h3 class="font-display text-xl flex items-center gap-2">
-            <span class="w-7 h-7 rounded-lg bg-sunPouch border-2 border-ink flex items-center justify-center text-sm">2</span>
-            <span>초안 편집 &amp; 실시간 점검 (<span id="ccSubLimitName">자율·자치활동</span>)</span>
+            <span class="w-7 h-7 rounded-lg bg-sunPouch border-2 border-ink flex items-center justify-center text-sm">3</span>
+            <span>초안 확인하고 복사 <span class="font-sans text-xs text-neutral-500">(<span id="ccSubLimitName">자율·자치활동</span>)</span></span>
           </h3>
 
           <div class="bg-cream border-2 border-ink rounded-2xl p-3">
@@ -480,7 +474,7 @@
             <textarea
               id="changcheOutput"
               rows="7"
-              placeholder="AI 초안을 생성하거나 창체 특기사항 문구를 직접 입력하시면 실시간으로 금지어와 오류를 붉게 점검해 드립니다."
+              placeholder="② 버튼을 누르면 여기에 초안이 나타납니다. 직접 고칠 수 있고 금지어나 오류는 아래에 바로 표시됩니다."
               class="w-full p-4 rounded-2xl border-2 border-ink bg-white focus:outline-none focus:ring-2 focus:ring-orange-400 text-sm sm:text-base leading-relaxed resize-y"
               oninput="handleLiveEditorChange('changche', getChangcheLimit())"
             ></textarea>
@@ -495,6 +489,29 @@
           <div id="changcheCheckResult" class="rounded-2xl border-2 border-ink bg-cream p-4">
             <p class="text-sm text-neutral-600">문구를 입력하거나 생성하면 실시간 금지어·오류 점검 결과가 여기에 표시됩니다.</p>
           </div>
+        </div>
+      </div>
+
+      <!-- 자율·자치활동 10대 영역 문구 조합 은행 -->
+      <div id="jayulTemplateBankPanel" class="pouch-card rounded-3xl bg-white p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h3 class="font-display text-lg sm:text-xl text-ink">📚 쓸 말이 떠오르지 않을 때: 교육별 예시 문구</h3>
+              <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border-2 border-emerald-600 font-display text-xs">
+                기재요령 교정 완료 · 오탈자 제거
+              </span>
+            </div>
+            <p class="text-xs sm:text-sm text-neutral-700 mt-1">학생이 실제로 참여한 교육을 고르고 <strong>메모에 담기</strong>를 누르면 위 ① 칸에 들어갑니다. 여러 개를 담은 뒤 AI 초안 만들기를 누르세요. <strong class="text-red-700">그 교육이 있던 날 결석한 학생에게는 담지 마세요.</strong></p>
+          </div>
+          <button type="button" onclick="toggleJayulBank()" id="toggleJayulBankBtn" class="pouch-btn bg-sunPouch hover:bg-[#f5cf3d] px-3.5 py-1.5 rounded-xl font-display text-xs sm:text-sm shrink-0 self-start sm:self-center">
+            🔽 펼치기 (10개 영역)
+          </button>
+        </div>
+
+        <div id="jayulBankBody" class="space-y-3 hidden">
+          <div id="jayulBankCats" class="flex flex-wrap gap-1.5"></div>
+          <div id="jayulBankCards" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
         </div>
       </div>
     </section>
