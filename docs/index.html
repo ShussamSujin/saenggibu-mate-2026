@@ -168,6 +168,9 @@
         <button data-tab="haengteuk" role="tab" class="tab-btn pouch-btn shrink-0 px-4 py-2.5 rounded-2xl font-display text-sm sm:text-base flex items-center gap-2 bg-white text-ink">
           <span>🩷</span><span>행동특성 및 종합의견</span>
         </button>
+        <button data-tab="mistakes" role="tab" class="tab-btn pouch-btn shrink-0 px-4 py-2.5 rounded-2xl font-display text-sm sm:text-base flex items-center gap-2 bg-white text-ink">
+          <span>✅</span><span>생기부 점검</span>
+        </button>
         <button data-tab="checker" role="tab" class="tab-btn pouch-btn shrink-0 px-4 py-2.5 rounded-2xl font-display text-sm sm:text-base flex items-center gap-2 bg-white text-ink">
           <span>🚨</span><span>금지어·오류 점검기</span>
         </button>
@@ -847,6 +850,36 @@
     <!-- ============================================================ -->
     <!-- TAB 4: 금지어·오류 자동 점검기 -->
     <!-- ============================================================ -->
+    <section id="tab-mistakes" class="tab-panel hidden space-y-5">
+      <div class="pouch-card rounded-3xl bg-butterPouch p-5 sm:p-6">
+        <div class="text-xs font-bold">2026 기재요령과 점검 지적 사례 기준</div>
+        <h2 class="font-display text-2xl sm:text-3xl mt-1">생기부 점검: 자주 틀리는 부분</h2>
+        <p class="mt-1 text-sm">영역을 고르면 선생님들이 자주 놓치는 부분을 틀린 예와 고친 예로 보여 줍니다. 입력을 마친 뒤 영역별로 한 번씩 훑어보세요.</p>
+      </div>
+      <div class="pouch-card rounded-3xl bg-white p-4 sm:p-5 space-y-3">
+        <div class="font-display text-sm sm:text-base">어느 영역을 점검하시나요?</div>
+        <div id="mistakeAreaChips" class="flex flex-wrap gap-2"></div>
+        <div class="rounded-2xl border-2 border-dashed border-ink bg-cream px-3.5 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2">
+          <span>써 둔 문구를 붙여 넣으면 금지어와 오류를 자동으로 찾아 줍니다.</span>
+          <button type="button" onclick="switchMainTab('checker')" class="pouch-btn bg-mintPouch hover:bg-[#b9d6a2] px-3 py-1 rounded-xl font-display text-xs">금지어·오류 점검기 열기</button>
+        </div>
+      </div>
+      <div class="pouch-card rounded-3xl bg-white p-4 sm:p-5 space-y-2.5">
+        <div class="font-display text-sm sm:text-base">📝 점검하다 찾은 오류는 점검 시트에 적어 주세요</div>
+        <ol class="text-xs sm:text-sm text-neutral-800 leading-relaxed list-decimal pl-5 space-y-1">
+          <li>다른 선생님의 기록을 점검하다 오류를 찾으면 아래 점검 시트에 적습니다.</li>
+          <li>자기 이름으로 적힌 오류가 있는지 시트를 확인합니다.</li>
+          <li>확인된 오류는 나이스에서 다시 고친 뒤 시트에 수정했다고 표시합니다.</li>
+        </ol>
+        <div class="flex flex-wrap items-center gap-2">
+          <a href="https://docs.google.com/spreadsheets/d/1_CjOeD6eQXo7489VboRoDXTOcOn0jeFdfn1p-jOxwlw/edit?usp=sharing" target="_blank" rel="noopener" class="pouch-btn bg-butterPouch hover:bg-sunPouch px-4 py-2 rounded-xl font-display text-sm">📄 생기부 점검 시트 열기</a>
+          <span class="text-xs text-red-700 font-bold">학교 계정(yonggang.sen.ms.kr)으로 로그인해야 열립니다.</span>
+        </div>
+        <p class="text-xs text-neutral-500 leading-relaxed">개인 구글 계정으로는 열리지 않습니다. 권한이 없다고 나오면 오른쪽 위에서 학교 계정으로 바꾼 뒤 다시 열어 주세요.</p>
+      </div>
+      <div id="mistakeCards" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+
     <section id="tab-checker" class="tab-panel hidden space-y-5">
       <div class="pouch-card rounded-3xl dalmatian-bg p-5 sm:p-6">
         <div class="bg-white/95 border-2 border-ink rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">

@@ -860,6 +860,7 @@ const TAB_BG_MAP = {
   officer: 'bg-sunPouch',
   haengteuk: 'bg-pinkPouch',
   checker: 'bg-mintPouch',
+  mistakes: 'bg-butterPouch',
   bookmarks: 'bg-butterPouch',
 };
 
@@ -886,6 +887,7 @@ function switchMainTab(tabId) {
     renderBookmarks();
   }
   if (tabId === 'checker') runStandaloneChecker();
+  if (tabId === 'mistakes') renderMistakes();
 }
 
 // =========================================================================
@@ -1289,6 +1291,27 @@ function useHelperText(idx, how) {
 ${text}` : text;
   memo.focus();
   showToast('도우미 학생용 문구를 자율 및 자치 메모에 담았습니다.');
+}
+
+// 생기부 점검 탭: 영역을 고르면 자주 틀리는 부분을 틀린 예와 고친 예로 보여 준다.
+let mistakeAreaIdx = 0;
+function renderMistakes(idx) {
+  if (typeof idx === 'number') mistakeAreaIdx = idx;
+  const chips = document.getElementById('mistakeAreaChips');
+  if (!chips) return;
+  chips.innerHTML = MISTAKE_BANK.map((g, i) => `
+    <button type="button" onclick="renderMistakes(${i})" aria-pressed="${i === mistakeAreaIdx}"
+      class="pouch-btn px-3 py-1.5 rounded-xl font-display text-xs sm:text-sm ${i === mistakeAreaIdx ? 'bg-butterPouch' : 'bg-white hover:bg-cream'}">
+      ${g.icon} ${escapeHtml(g.area)} <span class="font-sans font-normal text-[11px] text-neutral-500">${g.items.length}</span>
+    </button>`).join('');
+  const group = MISTAKE_BANK[mistakeAreaIdx];
+  document.getElementById('mistakeCards').innerHTML = group.items.map((m, i) => `
+    <div class="pouch-card rounded-3xl bg-white p-4 sm:p-5 space-y-2.5">
+      <div class="font-display text-sm sm:text-base"><span class="inline-block w-6 h-6 leading-6 text-center rounded-full bg-ink text-white text-xs mr-1.5">${i + 1}</span>${escapeHtml(m.t)}</div>
+      <div class="rounded-xl bg-red-50 border border-red-300 px-3 py-2 text-xs sm:text-sm text-red-900 leading-relaxed"><strong class="text-red-700">✗ 틀린 예</strong><br/>${escapeHtml(m.x)}</div>
+      <div class="rounded-xl bg-emerald-50 border border-emerald-300 px-3 py-2 text-xs sm:text-sm text-emerald-900 leading-relaxed"><strong class="text-emerald-700">✓ 고친 예</strong><br/>${escapeHtml(m.o)}</div>
+      <p class="text-xs text-neutral-600 leading-relaxed">${escapeHtml(m.n)}</p>
+    </div>`).join('');
 }
 
 function sendOfficerTemplateToChangche(idx) {
