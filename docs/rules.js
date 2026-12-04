@@ -30,7 +30,7 @@ const CHECK_RULES = [
     id: 'certExam',
     category: '어학시험·인증·자격증 기재 불가',
     severity: 'critical',
-    pattern: /토익|토플|텝스|TOEIC|TOEFL|TEPS|HSK|JLPT|JPT|공인\s*어학[가-힣]*|어학\s*시험|인증\s*시험|한자\s*(?:급수|능력)[가-힣]*|한국사\s*능력[가-힣]*|자격증|자격\s*취득|급수\s*취득/gi,
+    pattern: /토익|토플|텝스|TOEIC|TOEFL|TEPS|HSK|JLPT|JPT|DELF|DALF|TESTDAF|DSH|DSD|TORFL|DELE|(?<![A-Za-z])ZD(?![A-Za-z])|상공회의소\s?한자[가-힣]*|실용\s?한자|한자\s?자격[가-힣]*|상무한검|공인\s*어학[가-힣]*|어학\s*시험|인증\s*시험|한자\s*(?:급수|능력)[가-힣]*|한국사\s*능력[가-힣]*|자격증|자격\s*취득|급수\s*취득/gi,
     reason: "공인어학시험·교내외 인증시험의 참여 사실과 성적, 자격증 명칭 및 취득 사실은 기재할 수 없습니다. (p18~19)",
     suggestion: "시험·자격 관련 내용을 삭제하고 수업 중 관찰된 언어 사용 능력이나 실습 과정으로 바꿔 서술하세요."
   },
@@ -254,10 +254,10 @@ const CHECK_RULES = [
     areas: [AREA.jayul],
     category: "임원 범위('전교·학년·학급') 누락",
     severity: 'warn',
-    pattern: /(?:[가-힣]+\s)?(?:학생\s)?부?회장\(\d{4}/g,
+    pattern: /(?:[가-힣\d]+\s){0,3}부?회장\(\d{4}/g,
     allow: /전교|학년|학급/,
     reason: "임원은 '전교', '학년', '학급' 등을 함께 입력해야 합니다. (p78)",
-    suggestion: "'학급 회장(…)', '전교 학생 부회장(…)'처럼 범위를 밝혀 쓰세요."
+    suggestion: "'학급 회장(…)', '전교 학생자치회 부회장(…)'처럼 범위를 밝혀 쓰세요."
   },
   {
     id: 'haengOfficerTerm',
