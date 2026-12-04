@@ -19,9 +19,9 @@ const AREAS = {
   seteuk: { label: "교과 세부능력 및 특기사항", maxBytes: 1500 },
   "자율·자치활동": { label: "창의적 체험활동 자율·자치활동 특기사항", maxBytes: 1500 },
   "동아리활동": { label: "창의적 체험활동 동아리활동 특기사항", maxBytes: 1500 },
-  "진로활동": { label: "창의적 체험활동 진로활동 특기사항", maxBytes: 2100 },
-  haengteuk: { label: "행동특성 및 종합의견", maxBytes: 1500 },
-  "주제선택": { label: "자유학기 주제선택 활동 특기사항", maxBytes: 1500 },
+  "진로활동": { label: "창의적 체험활동 진로활동 특기사항", maxBytes: 1500 },
+  haengteuk: { label: "행동특성 및 종합의견", maxBytes: 900 },
+  "주제선택": { label: "자유학기 주제선택 활동 특기사항", maxBytes: 3000 },
 };
 // 창체 활동 진행 방식(사이트의 CHANGCHE_MODES 와 같은 값) → 그 방식에 맞는 서술 예
 const MODES = {
@@ -209,7 +209,7 @@ function buildPrompt(body) {
 
   const text = str(body.text, LIMITS.text);
   if (!text) return { error: "다듬을 문구가 비어 있습니다." };
-  const maxBytes = [90, 1500, 2100].includes(Number(body.maxBytes)) ? Number(body.maxBytes) : 1500;
+  const maxBytes = [90, 900, 1500, 3000].includes(Number(body.maxBytes)) ? Number(body.maxBytes) : 1500;
 
   if (action === "spell") {
     return {

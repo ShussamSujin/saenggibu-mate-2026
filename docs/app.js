@@ -246,8 +246,8 @@ function cleanAiText(text) {
 const EDITORS = {
   seteuk: { textarea: 'seteukOutput', limit: () => 1500, refresh: () => handleLiveEditorChange('seteuk', 1500), category: () => '교과 세특' },
   changche: { textarea: 'changcheOutput', limit: () => getChangcheLimit(), refresh: () => handleLiveEditorChange('changche', getChangcheLimit()), category: () => currentChangcheSub },
-  haengteuk: { textarea: 'haengteukOutput', limit: () => 1500, refresh: () => handleLiveEditorChange('haengteuk', 1500), category: () => '행동특성 및 종합의견' },
-  jujae: { textarea: 'jujaeOutput', limit: () => 1500, refresh: () => handleLiveEditorChange('jujae', 1500), category: () => '자유학기 주제선택' },
+  haengteuk: { textarea: 'haengteukOutput', limit: () => 900, refresh: () => handleLiveEditorChange('haengteuk', 900), category: () => '행동특성 및 종합의견' },
+  jujae: { textarea: 'jujaeOutput', limit: () => 3000, refresh: () => handleLiveEditorChange('jujae', 3000), category: () => '자유학기 주제선택' },
   checker: {
     textarea: 'checkerInput',
     limit: () => getCheckerLimit(),
@@ -1168,7 +1168,7 @@ function renderJujaeVersions() {
 function useJujaeVersion(i) {
   document.getElementById('jujaeOutput').value = jujaeVersions[i];
   clearAiDiff('jujae');
-  handleLiveEditorChange('jujae', 1500);
+  handleLiveEditorChange('jujae', 3000);
   showToast(`${i + 1}번 문구를 편집창으로 옮겼습니다.`);
 }
 
@@ -1513,7 +1513,7 @@ function generateDraft(type) {
         jujaeVersions = parts;
         renderJujaeVersions();
         document.getElementById('jujaeOutput').value = parts[0] || '';
-        handleLiveEditorChange('jujae', 1500);
+        handleLiveEditorChange('jujae', 3000);
       },
       successMessage: '서로 다른 문구가 만들어졌습니다! 마음에 드는 문구를 골라 보세요.',
     });
