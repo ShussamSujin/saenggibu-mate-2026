@@ -1338,8 +1338,17 @@ function cleanBookAuthor(raw) {
   return many ? `${names[0]} 외` : names[0];
 }
 
+// 서점 목록의 제목에는 '(미니미니북)(초판본)' 같은 판 설명이 괄호로 붙는다. 독서활동에는 도서명만 적으므로 떼어 낸다.
+// '(상)', '(하)', '(1)', '(2권)'처럼 몇 권째인지 알려 주는 괄호는 남긴다.
+function cleanBookTitle(raw) {
+  const KEEP = /^[\(\[（]\s*(?:[상중하上中下]|제?\d{1,3}\s?(?:권|부|편|집)?|[IVXⅠ-Ⅹ]{1,4})\s*[\)\]）]$/;
+  let t = String(raw || '').replace(/\s+/g, ' ').trim();
+  const out = t.replace(/\s*[\(\[（][^\(\)\[\]（）]*[\)\]）]/g, m => (KEEP.test(m.trim()) ? m.trim() : '')).trim();
+  return out || t;
+}
+
 function formatBook(b) {
-  const title = [b.title, b.vol].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+  const title = [cleanBookTitle(b.title), b.vol].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
   const author = cleanBookAuthor(b.author);
   return author ? `${title}(${author})` : title;
 }
@@ -1374,6 +1383,7 @@ function renderBookResults() {
     <div class="rounded-2xl border-2 border-ink bg-cream p-3 flex items-start justify-between gap-3">
       <div class="min-w-0 space-y-0.5">
         <div class="font-bold text-sm sm:text-base break-words">${escapeHtml(formatBook(b))}</div>
+        ${cleanBookTitle(b.title) !== b.title ? `<div class="text-[11px] text-neutral-500 break-words">목록의 제목: ${escapeHtml(b.title)}</div>` : ''}
         <div class="text-xs text-neutral-600 break-words">${escapeHtml([b.author, b.publisher, b.date ? b.date.slice(0, 4) : ''].filter(Boolean).join(' | '))}</div>
         <div class="text-[11px] text-neutral-500">ISBN ${escapeHtml(b.isbn || '확인 필요')}</div>
       </div>
