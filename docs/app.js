@@ -861,6 +861,7 @@ const TAB_BG_MAP = {
   haengteuk: 'bg-pinkPouch',
   checker: 'bg-mintPouch',
   mistakes: 'bg-butterPouch',
+  reading: 'bg-mustardPouch',
   bookmarks: 'bg-butterPouch',
 };
 
@@ -1312,6 +1313,116 @@ function renderMistakes(idx) {
       <div class="rounded-xl bg-emerald-50 border border-emerald-300 px-3 py-2 text-xs sm:text-sm text-emerald-900 leading-relaxed"><strong class="text-emerald-700">✓ 고친 예</strong><br/>${escapeHtml(m.o)}</div>
       <p class="text-xs text-neutral-600 leading-relaxed">${escapeHtml(m.n)}</p>
     </div>`).join('');
+}
+
+// =========================================================================
+// 독서활동 탭: 국립중앙도서관 ISBN 서지정보에서 책을 찾아 '도서명(저자)'로 담는다.
+// =========================================================================
+const BOOK_URL = AI_URL.replace(/api\/ai$/, 'api/book');
+let bookResults = [];
+let bookQuery = { q: '', by: 'title', page: 1, total: 0 };
+
+// '지은이: 홍길동 ; 옮긴이: 김철수', '헤르만 헤세 지음 ; 전영애 옮김' 같은 표기에서 지은이만 남긴다. 두 명 이상이면 'OOO 외'.
+function cleanBookAuthor(raw) {
+  const ROLE = /\s*(?:지음|지은이|저자|글\s?[·,]?\s?그림|글|저|著|편저|공저|공편|엮음|편역|편|원작|원저|씀)$/;
+  const NOT_AUTHOR = /옮김|옮긴이|역자|번역|그림|그린이|감수|사진|해설|역$/;
+  const parts = String(raw || '').split(/[;；]/).map(p => p.trim()).filter(Boolean);
+  let part = parts.find(p => /지은이|저자|지음|저$|글|著|엮음|편저|원작/.test(p) && !/^(?:옮긴이|그린이|역자|감수)/.test(p))
+    || parts.find(p => !NOT_AUTHOR.test(p)) || parts[0] || '';
+  part = part.replace(/^(?:지은이|저자|글쓴이|글|원작|엮은이|편저자|저)\s*[:：]\s*/, '');
+  const names = part.split(/\s*(?:,|ㆍ|·|\/|&)\s*/)
+    .map(n => n.replace(ROLE, '').replace(/\s*외\s*\d*\s*(?:인|명)?$/, '').trim())
+    .filter(Boolean);
+  if (!names.length) return '';
+  const many = names.length > 1 || /외\s*\d*\s*(?:인|명)?$/.test(part.replace(ROLE, '').trim());
+  return many ? `${names[0]} 외` : names[0];
+}
+
+function formatBook(b) {
+  const title = [b.title, b.vol].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+  const author = cleanBookAuthor(b.author);
+  return author ? `${title}(${author})` : title;
+}
+
+async function searchBooks(page = 1) {
+  const q = document.getElementById('bookQuery').value.trim();
+  const by = document.getElementById('bookBy').value;
+  const status = document.getElementById('bookStatus');
+  if (q.length < 2) return showToast('검색어를 두 글자 이상 입력해 주세요.', 'error');
+  status.textContent = '국립중앙도서관에서 찾는 중입니다…';
+  try {
+    const res = await fetch(`${BOOK_URL}?by=${encodeURIComponent(by)}&page=${page}&q=${encodeURIComponent(q)}`, {
+      headers: { accept: 'application/json', 'x-access-code': getAccessCode() },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `검색 오류 (${res.status})`);
+    bookResults = data.items || [];
+    bookQuery = { q, by, page, total: data.total || 0 };
+    status.textContent = bookResults.length
+      ? `모두 ${bookQuery.total.toLocaleString()}건 가운데 ${page}쪽을 보고 있습니다.`
+      : '찾는 책이 없습니다. 제목을 줄이거나 ISBN으로 다시 찾아보세요. 정기간행물은 나오지 않습니다.';
+  } catch (e) {
+    bookResults = [];
+    status.textContent = e.message || '검색하지 못했습니다.';
+  }
+  renderBookResults();
+}
+
+function renderBookResults() {
+  const box = document.getElementById('bookResults');
+  box.innerHTML = bookResults.map((b, i) => `
+    <div class="rounded-2xl border-2 border-ink bg-cream p-3 flex items-start justify-between gap-3">
+      <div class="min-w-0 space-y-0.5">
+        <div class="font-bold text-sm sm:text-base break-words">${escapeHtml(formatBook(b))}</div>
+        <div class="text-xs text-neutral-600 break-words">${escapeHtml([b.author, b.publisher, b.date ? b.date.slice(0, 4) : ''].filter(Boolean).join(' | '))}</div>
+        <div class="text-[11px] text-neutral-500">ISBN ${escapeHtml(b.isbn || '확인 필요')}</div>
+      </div>
+      <button type="button" onclick="addBook(${i})" class="pouch-btn bg-mustardPouch hover:bg-sunPouch px-3 py-1.5 rounded-xl font-display text-xs shrink-0">＋ 담기</button>
+    </div>`).join('');
+  const pager = document.getElementById('bookPager');
+  const last = Math.min(20, Math.ceil(bookQuery.total / 20));
+  pager.innerHTML = bookResults.length && last > 1 ? `
+    <button type="button" ${bookQuery.page <= 1 ? 'disabled' : ''} onclick="searchBooks(${bookQuery.page - 1})" class="pouch-btn bg-white px-3 py-1 rounded-xl font-display text-xs disabled:opacity-40">◀ 이전</button>
+    <span class="text-xs font-bold">${bookQuery.page} / ${last}</span>
+    <button type="button" ${bookQuery.page >= last ? 'disabled' : ''} onclick="searchBooks(${bookQuery.page + 1})" class="pouch-btn bg-white px-3 py-1 rounded-xl font-display text-xs disabled:opacity-40">다음 ▶</button>` : '';
+}
+
+function addBook(i) {
+  const b = bookResults[i];
+  if (!b) return;
+  const out = document.getElementById('readingOutput');
+  const text = formatBook(b);
+  const list = out.value.split(/\s*,\s*(?![^()]*\))/).map(s => s.trim()).filter(Boolean);
+  if (list.includes(text)) return showToast('이미 담은 책입니다.', 'error');
+  list.push(text);
+  out.value = list.join(', ');
+  refreshReadingBytes();
+  showToast('담았습니다. 도서명과 저자를 한 번 확인해 주세요.');
+}
+
+function refreshReadingBytes() {
+  const limit = parseInt(document.getElementById('readingLimit').value, 10);
+  const text = document.getElementById('readingOutput').value;
+  let bytes = 0;
+  for (const ch of text) bytes += ch === '\n' ? 1 : (ch.charCodeAt(0) > 127 ? 3 : 1);
+  const label = document.getElementById('readingByteLabel');
+  label.textContent = `${bytes.toLocaleString()} / ${limit.toLocaleString()} Byte`;
+  label.classList.toggle('text-red-600', bytes > limit);
+  const warn = [];
+  if (/['"‘’“”「」『』]/.test(text)) warn.push('도서명 앞뒤의 따옴표나 낫표는 빼 주세요.');
+  if (bytes > limit) warn.push('입력할 수 있는 글자 수를 넘습니다.');
+  document.getElementById('readingWarn').textContent = warn.join(' ');
+}
+
+function copyReading() {
+  const text = document.getElementById('readingOutput').value.trim();
+  if (!text) return showToast('먼저 책을 담아 주세요!', 'error');
+  copyToClipboard(text);
+}
+
+function clearReading() {
+  document.getElementById('readingOutput').value = '';
+  refreshReadingBytes();
 }
 
 function sendOfficerTemplateToChangche(idx) {

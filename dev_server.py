@@ -51,6 +51,14 @@ class Handler(SimpleHTTPRequestHandler):
         super().end_headers()
 
     def do_GET(self):
+        if self.path.split("?")[0] == "/api/book":
+            return self._json(200, {"total": 45, "page": 1, "items": [
+                {"title": "데미안", "vol": "", "author": "헤르만 헤세 지음 ; 전영애 옮김", "publisher": "민음사", "isbn": "9788937460449", "date": "20001220"},
+                {"title": "세 잔의 차", "vol": "", "author": "지은이: 그레그 모텐슨, 데이비드 올리버 렐린 ; 옮긴이: 권영주", "publisher": "이레", "isbn": "9788957091494", "date": "20090101"},
+                {"title": "교실 밖 국어여행", "vol": "", "author": "강혜원 외 지음", "publisher": "사계절", "isbn": "9788958284703", "date": "20100101"},
+                {"title": "공중그네", "vol": "", "author": "오쿠다 히데오 저 ; 이영미 역", "publisher": "은행나무", "isbn": "9788956601021", "date": "20050101"},
+                {"title": "마법천자문", "vol": "1", "author": "글: 시리얼 ; 그림: 김창환", "publisher": "아울북", "isbn": "9788950905163", "date": "20031101"},
+            ]})
         if self.path.split("?")[0] == "/api/ai":
             return self._json(200, {"ok": True, "codeRequired": False})
         return super().do_GET()

@@ -168,6 +168,9 @@
         <button data-tab="haengteuk" role="tab" class="tab-btn pouch-btn shrink-0 px-4 py-2.5 rounded-2xl font-display text-sm sm:text-base flex items-center gap-2 bg-white text-ink">
           <span>🩷</span><span>행동특성 및 종합의견</span>
         </button>
+        <button data-tab="reading" role="tab" class="tab-btn pouch-btn shrink-0 px-4 py-2.5 rounded-2xl font-display text-sm sm:text-base flex items-center gap-2 bg-white text-ink">
+          <span>📚</span><span>독서활동</span>
+        </button>
         <button data-tab="mistakes" role="tab" class="tab-btn pouch-btn shrink-0 px-4 py-2.5 rounded-2xl font-display text-sm sm:text-base flex items-center gap-2 bg-white text-ink">
           <span>✅</span><span>생기부 점검</span>
         </button>
@@ -850,6 +853,57 @@
     <!-- ============================================================ -->
     <!-- TAB 4: 금지어·오류 자동 점검기 -->
     <!-- ============================================================ -->
+    <section id="tab-reading" class="tab-panel hidden space-y-5">
+      <div class="pouch-card rounded-3xl bg-mustardPouch p-5 sm:p-6">
+        <div class="text-xs font-bold">독서활동상황 · 공통 500자, 과목별 250자</div>
+        <h2 class="font-display text-2xl sm:text-3xl mt-1">독서활동 도서 찾기</h2>
+        <p class="mt-1 text-sm">국립중앙도서관 ISBN 서지정보에서 책을 찾아 도서명(저자) 형식으로 담습니다. 여기에서 찾아지는 책은 ISBN에 등재된 도서입니다.</p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div class="pouch-card rounded-3xl bg-white p-5 sm:p-6 space-y-3">
+          <div class="font-display text-sm sm:text-base">1. 책 찾기</div>
+          <div class="flex flex-wrap gap-2">
+            <select id="bookBy" aria-label="검색 기준" class="px-3 py-2 rounded-xl border-2 border-ink bg-white font-bold text-xs sm:text-sm">
+              <option value="title">제목으로</option>
+              <option value="author">저자로</option>
+              <option value="isbn">ISBN으로</option>
+            </select>
+            <input id="bookQuery" type="search" maxlength="80" placeholder="예: 데미안" aria-label="검색어" onkeydown="if(event.key==='Enter')searchBooks()" class="flex-1 min-w-[10rem] px-3 py-2 rounded-xl border-2 border-ink bg-cream text-sm" />
+            <button type="button" onclick="searchBooks()" class="pouch-btn bg-mustardPouch hover:bg-sunPouch px-4 py-2 rounded-xl font-display text-sm">🔍 찾기</button>
+          </div>
+          <p id="bookStatus" class="text-xs text-neutral-600" aria-live="polite">학생이 읽은 책의 제목을 넣고 찾기를 누르세요.</p>
+          <div id="bookResults" class="space-y-2 max-h-[32rem] overflow-y-auto pr-1"></div>
+          <div id="bookPager" class="flex items-center justify-center gap-3"></div>
+        </div>
+
+        <div class="pouch-card rounded-3xl bg-white p-5 sm:p-6 space-y-3 self-start">
+          <div class="font-display text-sm sm:text-base">2. 담은 책 (나이스에 붙여 넣을 내용)</div>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <select id="readingLimit" onchange="refreshReadingBytes()" aria-label="입력 칸" class="px-3 py-1.5 rounded-xl border-2 border-ink bg-white font-bold text-xs">
+              <option value="1500">공통 (담임 입력, 1,500B)</option>
+              <option value="750">과목별 (교과 입력, 750B)</option>
+            </select>
+            <span id="readingByteLabel" class="font-display text-base">0 / 1,500 Byte</span>
+          </div>
+          <textarea id="readingOutput" rows="6" maxlength="3000" oninput="refreshReadingBytes()" placeholder="왼쪽에서 책을 담으면 도서명(저자) 형식으로 여기에 이어집니다. 직접 고칠 수 있습니다." class="w-full p-4 rounded-2xl border-2 border-ink bg-white text-sm sm:text-base"></textarea>
+          <p id="readingWarn" class="text-xs text-red-700 font-bold" aria-live="polite"></p>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="copyReading()" class="pouch-btn bg-mustardPouch hover:bg-sunPouch px-4 py-2 rounded-xl font-display text-sm">📋 복사</button>
+            <button type="button" onclick="clearReading()" class="pouch-btn bg-white hover:bg-cream px-4 py-2 rounded-xl font-display text-sm">비우기</button>
+          </div>
+          <div class="bg-cream border-2 border-dashed border-ink rounded-xl p-3 text-xs text-neutral-800 space-y-1 leading-relaxed">
+            <div class="font-bold">📌 독서활동상황 입력 기준 (기재요령 113~114쪽)</div>
+            <div>• 읽은 책을 도서명(저자) 형식으로만 입력합니다. 독서 성향이나 감상은 쓰지 않습니다.</div>
+            <div>• ISBN에 등재된 도서만 입력할 수 있고 잡지 같은 정기간행물은 입력할 수 없습니다.</div>
+            <div>• 저자가 두 명 이상이면 첫 저자 뒤에 외를 붙여 정리해 두었습니다. 옮긴이와 그린이는 뺐습니다.</div>
+            <div>• 학기 표시 (1학기), (2학기)는 나이스에서 학기별로 입력하면 자동으로 붙습니다.</div>
+            <div>• 독서기록장 같은 증빙자료가 있는 책만 입력합니다. 담기 전에 학생이 읽은 판이 맞는지 확인해 주세요.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section id="tab-mistakes" class="tab-panel hidden space-y-5">
       <div class="pouch-card rounded-3xl bg-butterPouch p-5 sm:p-6">
         <div class="text-xs font-bold">2026 기재요령과 점검 지적 사례 기준</div>
