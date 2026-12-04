@@ -1349,7 +1349,7 @@ async function searchBooks(page = 1) {
   const by = document.getElementById('bookBy').value;
   const status = document.getElementById('bookStatus');
   if (q.length < 2) return showToast('검색어를 두 글자 이상 입력해 주세요.', 'error');
-  status.textContent = '국립중앙도서관에서 찾는 중입니다…';
+  status.textContent = '책을 찾는 중입니다…';
   try {
     const res = await fetch(`${BOOK_URL}?by=${encodeURIComponent(by)}&page=${page}&q=${encodeURIComponent(q)}`, {
       headers: { accept: 'application/json', 'x-access-code': getAccessCode() },
