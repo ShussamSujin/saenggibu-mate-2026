@@ -1403,11 +1403,13 @@ function addBook(i) {
   const out = document.getElementById('readingOutput');
   const text = formatBook(b);
   const list = out.value.split(/\s*,\s*(?![^()]*\))/).map(s => s.trim()).filter(Boolean);
-  if (list.includes(text)) return showToast('이미 담은 책입니다.', 'error');
+  const again = list.includes(text);
   list.push(text);
   out.value = list.join(', ');
   refreshReadingBytes();
-  showToast('담았습니다. 도서명과 저자를 한 번 확인해 주세요.');
+  showToast(again
+    ? '같은 책을 한 번 더 담았습니다. 다시 읽고 낸 증빙자료가 앞의 것과 다를 때만 입력합니다.'
+    : '담았습니다. 도서명과 저자를 한 번 확인해 주세요.');
 }
 
 function refreshReadingBytes() {
