@@ -1259,6 +1259,38 @@ function renderOfficerBank() {
   `).join('');
 }
 
+function renderHelperBank() {
+  const box = document.getElementById('helperBankCards');
+  if (!box) return;
+  const termSel = document.getElementById('helperTerm');
+  if (!termSel.options.length) {
+    termSel.innerHTML = HELPER_TERMS.map((t, i) => `<option value="${i}">${escapeHtml(t.label)} (${t.term})</option>`).join('');
+  }
+  const texts = helperTexts(document.getElementById('helperRole').value, Number(termSel.value));
+  box.innerHTML = texts.map((text, idx) => `
+    <div class="rounded-2xl border-2 border-ink bg-cream p-3.5 flex flex-col justify-between gap-2.5">
+      <p class="text-xs sm:text-sm text-neutral-800 leading-relaxed">${escapeHtml(text)}</p>
+      <div class="flex flex-wrap gap-1.5 pt-1">
+        <button type="button" onclick="useHelperText(${idx}, 'copy')" class="pouch-btn bg-white hover:bg-sunPouch px-2.5 py-1 rounded-xl font-display text-xs">📋 복사</button>
+        <button type="button" onclick="useHelperText(${idx}, 'memo')" class="pouch-btn bg-sunPouch hover:bg-[#f5cf3d] px-2.5 py-1 rounded-xl font-display text-xs">🧡 자율 및 자치 메모에 담기</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function useHelperText(idx, how) {
+  const text = helperTexts(document.getElementById('helperRole').value, Number(document.getElementById('helperTerm').value))[idx];
+  if (!text) return;
+  if (how === 'copy') return copyToClipboard(text);
+  switchMainTab('changche');
+  switchChangcheSub('자율·자치활동');
+  const memo = document.getElementById('changcheMemo');
+  memo.value = memo.value.trim() ? `${memo.value.trim()}
+${text}` : text;
+  memo.focus();
+  showToast('도우미 학생용 문구를 자율 및 자치 메모에 담았습니다.');
+}
+
 function sendOfficerTemplateToChangche(idx) {
   const item = OFFICER_TEMPLATE_BANK[idx];
   if (!item) return;
@@ -1894,6 +1926,7 @@ window.addEventListener('DOMContentLoaded', () => {
   renderEditorActions();
   renderOfficerPresets();
   renderOfficerBank();
+  renderHelperBank();
   renderSoftBank();
   initSeteukChips();
   renderCcPick();

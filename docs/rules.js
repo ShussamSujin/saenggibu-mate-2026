@@ -668,6 +668,39 @@ const OFFICER_TEMPLATE_BANK = [
   { tag: '임원 후보 출마 및 발표', text: '전교 및 학급 임원 선거에 후보로 출마하여 학생들이 공감할 수 있는 공약과 구체적인 실행 방안을 논리적으로 정리하고 자신감 있는 목소리로 발표하는 모습이 돋보임.' },
 ];
 
+// 녹색생활실천도우미, 정보도우미 (과학정보부 안내 예시). 학기 단위 활동이라 학기와 기간을 함께 적는다.
+const HELPER_TERMS = [
+  { label: '1·2학년 1학기', sem: '1학기', term: '2026.03.01.-2026.08.09.' },
+  { label: '1·2학년 2학기', sem: '2학기', term: '2026.08.10.-2027.02.28.' },
+  { label: '3학년 1학기', sem: '1학기', term: '2026.03.01.-2026.08.09.' },
+  { label: '3학년 2학기 (졸업일까지)', sem: '2학기', term: '2026.08.10.-2026.12.30.' },
+];
+const HELPER_BANK = {
+  '녹색생활실천도우미': {
+    '1학기': [
+      p => `${p}로 재활용 분리수거를 주도하여 학급 환경 개선 및 지구환경 보호에 큰 역할을 함.`,
+      p => `${p}로서 에너지 절약을 실천하고 쾌적한 학급 환경을 위해 재활용 분리수거 활동을 성실하게 수행함.`,
+    ],
+  },
+  '정보도우미': {
+    '1학기': [
+      p => `${p}를 맡아 학급의 정보화 기기를 성실하게 관리하여 수업이 원활히 진행될 수 있도록 많은 도움을 줌.`,
+      p => `${p}로서 학급 내 정보화 기기를 원활하게 사용할 수 있도록 책임감을 가지고 성실히 관리함.`,
+    ],
+    '2학기': [
+      p => `${p}를 맡아 학급의 정보화 기기를 성실하게 관리하여 수업이 원활히 진행될 수 있도록 많은 도움을 줌.`,
+      p => `${p}로서 책임감 있게 학급 내 기자재를 관리하여 수업 진행에 많은 도움을 주고 급우들이 방송 및 강연을 원활하게 시청할 수 있도록 힘씀.`,
+    ],
+  },
+};
+function helperTexts(role, termIdx) {
+  const t = HELPER_TERMS[termIdx];
+  const bank = HELPER_BANK[role];
+  if (!t || !bank) return [];
+  const phrase = `${t.sem} ${role}(${t.term})`;
+  return (bank[t.sem] || bank['1학기']).map(fn => fn(phrase));
+}
+
 function cautionHtml(title, pills, note) {
   return `
     <div class="flex items-center gap-2 font-display text-red-700 text-base mb-2">
