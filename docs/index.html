@@ -80,6 +80,11 @@
       border-radius: 6px; padding: 1px 5px; font-weight: 700; cursor: pointer; display: inline;
       box-decoration-break: clone; -webkit-box-decoration-break: clone;
     }
+    .err-mark-recommend {
+      background-color: #E0F2FE; color: #0369A1; border-bottom: 2.5px dotted #0EA5E9;
+      border-radius: 6px; padding: 1px 5px; font-weight: 700; cursor: pointer; display: inline;
+      box-decoration-break: clone; -webkit-box-decoration-break: clone;
+    }
     .err-mark-warn {
       background-color: #FFEDD5; color: #C2410C; border-bottom: 2.5px dashed #F97316;
       border-radius: 6px; padding: 1px 5px; font-weight: 700; cursor: pointer; display: inline;
@@ -970,7 +975,7 @@
           <button type="button" onclick="clearPdfFiles()" class="pouch-btn bg-white px-3 py-1.5 rounded-xl font-display text-xs ml-auto">🗑 모두 지우기</button>
         </div>
         <div id="pdfSummary" class="flex flex-wrap gap-2 text-xs sm:text-sm"></div>
-        <p class="text-xs text-neutral-500 leading-relaxed">빨간 표시는 꼭 고칠 곳, 노란 표시는 확인할 곳입니다. ␣는 빈칸입니다. 나이스 PDF는 줄이 바뀌는 자리의 띄어쓰기가 남지 않아 그 자리 낱말이 붙어 보일 수 있습니다. 자동 점검은 보조 도구이니 나이스에서 원문을 확인하고 고쳐 주세요.</p>
+        <p class="text-xs text-neutral-500 leading-relaxed">빨간 표시는 꼭 고칠 곳, 노란 표시는 확인할 곳, 파란 표시는 권장(바꾸지 않아도 되는 곳)입니다. ␣는 빈칸입니다. 나이스 PDF는 줄이 바뀌는 자리의 띄어쓰기가 남지 않아 그 자리 낱말이 붙어 보일 수 있습니다. 자동 점검은 보조 도구이니 나이스에서 원문을 확인하고 고쳐 주세요.</p>
       </div>
 
       <div id="pdfResults" class="space-y-4"></div>

@@ -109,6 +109,18 @@ function cellLines(items) {
   });
 }
 
+// 줄이 바뀐 자리에 띄어쓰기가 있었는지 짐작한다.
+// 다음 글자가 들어갈 자리가 남았는데 줄이 바뀌었으면 띄어쓰기 자리다.
+// 빈칸 하나만 남은 애매한 경우는 앞 줄이 문장 부호나 낱말 끝(조사, 어미)으로 끝날 때만 띄운다.
+function needBreakSpace(prevText, room, nextText, fs) {
+  const firstW = /^[A-Za-z0-9.,()'"·\-:;!?\s]/.test(nextText) ? fs * 0.5 : fs;
+  const spW = fs * 0.52;
+  const wordEnd = /[을를은는의에게고며서와과로도만함음임여기한된던적인할써록면나지]$/.test(prevText) && !/^[을를은는의에과와로도]/.test(nextText);
+  // 줄 끝까지 꽉 찬 줄도 끝의 빈칸은 지워지므로, 문장 부호나 확실한 조사·어미로 끝나면 띄운다.
+  const strongEnd = /[을를은는의에와과며고여서함음임됨써록게]$/.test(prevText) && !/^[을를은는의에과와로도]/.test(nextText);
+  return room >= firstW - 0.6 || /[.,!?)]$/.test(prevText) || strongEnd || (room >= spW * 0.8 && wordEnd);
+}
+
 // 줄을 이어 붙인다. 오른쪽 끝까지 찬 줄은 낱말 중간에서 바뀐 것이라 띄우지 않는다.
 function joinLines(lines, right, left) {
   let out = '';
@@ -122,14 +134,7 @@ function joinLines(lines, right, left) {
     }
     if (i === 0) { out = t; return; }
     const prev = lines[i - 1];
-    const room = right - prev.x1;
-    const firstW = /^[A-Za-z0-9.,()'"·\-:;!?\s]/.test(t) ? ln.fs * 0.5 : ln.fs;
-    const spW = ln.fs * 0.52;
-    // 다음 글자가 들어갈 자리가 남았는데 줄이 바뀌었으면 띄어쓰기 자리다.
-    // 빈칸 하나만 남은 애매한 경우는 앞 줄이 문장 부호로 끝날 때만 띄운다.
-    const wordEnd = /[을를은는의에게고며서와과로도만함음임여기한된던적인할써록면나지]$/.test(prev.text) && !/^[을를은는의에과와로도]/.test(t);
-    const space = room >= firstW - 0.6 || (room >= spW * 0.8 && (/[.,!?)]$/.test(prev.text) || wordEnd));
-    out += (space ? ' ' : '') + t;
+    out += (needBreakSpace(prev.text, right - prev.x1, t, ln.fs) ? ' ' : '') + t;
   });
   return out;
 }
@@ -200,21 +205,28 @@ async function parseNeisPdf(file, onProgress) {
       });
       const lines = cellLines(cc.items);
       const text = lines.length ? joinLines(lines, Math.min(rightEdge, cc.x1), lines.length ? Math.min(...lines.map(l => l.x0)) : null) : '';
+      const right = Math.min(rightEdge, cc.x1);
+      const last = lines[lines.length - 1];
+      const tail = last ? { room: right - last.x1, fs: last.fs } : null;
       const prev = records[records.length - 1];
-      // 쪽이 바뀌며 이어지는 칸: 쪽의 첫 칸이고, 비어 있는 정보 칸이 있으며 채워진 칸은 앞 기록과 같다.
-      if (idx === 0 && prev && p === prev.page + 1) {
+      // 쪽이 바뀌며 이어지는 칸: 쪽의 첫 칸이고 정보 칸(번호, 이름, 영역 등)이 앞 쪽의 마지막 기록과 같거나 비어 있다.
+      // 나이스는 다음 쪽에 번호와 이름을 다시 찍으므로, 앞 기록이 마침표 없이 끊겼거나 이 칸이 문장 중간에서 시작하면 이어 붙인다.
+      if (idx === 0 && prev && p === prev.page + 1 && text) {
         const keys = Object.keys(meta);
-        const blanks = keys.filter(k => !meta[k] && prev.meta[k]);
-        const same = keys.every(k => !meta[k] || meta[k] === prev.meta[k]);
-        if (blanks.length && same && text) {
-          const join = /[가-힣A-Za-z0-9]$/.test(prev.text) && /^[가-힣A-Za-z0-9]/.test(text) ? '' : ' ';
-          prev.text = (prev.text + join + text).replace(/^\s+/, '');
+        const same = keys.every(k => !meta[k] || !prev.meta[k] || meta[k] === prev.meta[k]);
+        const blanks = keys.some(k => !meta[k] && prev.meta[k]);
+        const cut = !/[.]\s*$/.test(prev.text) && !/\([^()]*(?:자율\s*동아리|방과후학교\s*스포츠\s*클럽|청소년\s*단체)[^()]*\)[^()]*$/.test(prev.text);
+        const midStart = /^[을를은는의에과와로도이가며고서었았였게]/.test(text);
+        if (same && (blanks || cut || midStart)) {
+          const sp = prev.tail ? needBreakSpace(prev.text, prev.tail.room, text, prev.tail.fs) : !/[가-힣]$/.test(prev.text);
+          prev.text = (prev.text + (sp ? ' ' : '') + text).replace(/^\s+/, '');
           prev.page = p;
+          prev.tail = tail;
           prev.continued = true;
           return;
         }
       }
-      records.push({ page: p, meta, text, kind });
+      records.push({ page: p, meta, text, kind, tail });
     });
   }
   if (!kind) warn = '어떤 영역의 PDF인지 알아보지 못했습니다. 나이스 학생부 항목별 조회에서 저장한 PDF인지 확인해 주세요.';
@@ -364,7 +376,7 @@ function pdfHighlight(text, issues) {
   let html = '', pos = 0;
   marks.forEach(it => {
     html += escapeHtml(text.slice(pos, it.start));
-    const cls = it.rule.severity === 'critical' ? 'err-mark-critical' : 'err-mark-warn';
+    const cls = markClass(it.rule.severity);
     const word = text.slice(it.start, it.end);
     const shown = /^ +$/.test(word) ? word.replace(/ /g, '␣') : escapeHtml(word);
     html += `<mark class="${cls}" title="${escapeHtml(it.rule.category)}">${shown}</mark>`;
@@ -394,7 +406,7 @@ function renderPdfResults() {
   const box = document.getElementById('pdfResults');
   if (!box) return;
   if (!pdfState.files.length) { box.innerHTML = ''; document.getElementById('pdfSummary').innerHTML = ''; return; }
-  let total = 0, withIssue = 0, crit = 0, warn = 0;
+  let total = 0, withIssue = 0, crit = 0, warn = 0, rec = 0;
   const fileHtml = pdfState.files.map((f, fi) => {
     if (f.error) return `<div class="pouch-card rounded-3xl bg-white p-5"><div class="font-display">${escapeHtml(f.name)}</div><p class="text-sm text-red-700 mt-1">${escapeHtml(f.error)}</p></div>`;
     const recs = f.records.filter(r => pdfState.showPast || !pdfIsPast(f, r));
@@ -402,7 +414,7 @@ function renderPdfResults() {
     recs.forEach(r => {
       total++;
       if (r.issues.length || r.over) withIssue++;
-      r.issues.forEach(i => (i.rule.severity === 'critical' ? crit++ : warn++));
+      r.issues.forEach(i => { if (i.rule.severity === 'critical') crit++; else if (i.rule.severity === 'warn') warn++; else rec++; });
       if (r.over) crit++;
     });
     const hidden = f.records.length - recs.length;
@@ -423,7 +435,8 @@ function renderPdfResults() {
     <span class="px-3 py-1 rounded-xl bg-white border-2 border-ink font-bold">기록 ${total}개</span>
     <span class="px-3 py-1 rounded-xl bg-butterPouch border-2 border-ink font-bold">고칠 곳이 있는 기록 ${withIssue}개</span>
     <span class="px-3 py-1 rounded-xl bg-red-100 border-2 border-red-500 text-red-800 font-bold">꼭 고칠 곳 ${crit}</span>
-    <span class="px-3 py-1 rounded-xl bg-amber-100 border-2 border-amber-500 text-amber-800 font-bold">확인할 곳 ${warn}</span>`;
+    <span class="px-3 py-1 rounded-xl bg-amber-100 border-2 border-amber-500 text-amber-800 font-bold">확인할 곳 ${warn}</span>
+    <span class="px-3 py-1 rounded-xl bg-sky-100 border-2 border-sky-500 text-sky-800 font-bold">권장 ${rec}</span>`;
   box.innerHTML = fileHtml;
 }
 
@@ -437,10 +450,10 @@ function pdfRecordCard(r) {
     if (!groups[k].words.includes(w)) groups[k].words.push(w);
   });
   const list = Object.values(groups).map(g => `
-    <li class="flex gap-2"><span class="shrink-0 px-1.5 rounded ${g.rule.severity === 'critical' ? 'bg-red-600 text-white' : 'bg-amber-300'} text-[11px] font-bold h-fit">${g.rule.severity === 'critical' ? '고침' : '확인'}</span>
-    <span><strong>${escapeHtml(g.rule.category)}</strong> ${g.words.slice(0, 6).map(w => `'${escapeHtml(w.length > 40 ? w.slice(0, 40) + '…' : w)}'`).join(', ')}<br/><span class="text-neutral-600">${escapeHtml(g.rule.suggestion || '')}</span></span></li>`).join('');
+    <li class="flex gap-2"><span class="shrink-0 px-1.5 rounded ${g.rule.severity === 'critical' ? 'bg-red-600 text-white' : g.rule.severity === 'recommend' ? 'bg-sky-600 text-white' : 'bg-amber-300'} text-[11px] font-bold h-fit">${g.rule.severity === 'critical' ? '고침' : g.rule.severity === 'recommend' ? '권장' : '확인'}</span>
+    <span>${g.rule.severity === 'recommend' ? '' : `<strong>${escapeHtml(g.rule.category)}</strong>`} ${g.words.slice(0, 6).map(w => `'${escapeHtml(w.length > 40 ? w.slice(0, 40) + '…' : w)}'`).join(', ')}<br/><span class="text-neutral-600">${escapeHtml(g.rule.suggestion || '')}</span></span></li>`).join('');
   return `
-    <div class="rounded-2xl border-2 border-ink ${r.issues.some(i => i.rule.severity === 'critical') || r.over ? 'bg-red-50' : r.issues.length ? 'bg-cream' : 'bg-white'} p-3.5 space-y-2">
+    <div class="rounded-2xl border-2 border-ink ${r.issues.some(i => i.rule.severity === 'critical') || r.over ? 'bg-red-50' : r.issues.some(i => i.rule.severity === 'warn') ? 'bg-cream' : 'bg-white'} p-3.5 space-y-2">
       <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
         <span class="font-display">${escapeHtml(who)} <span class="font-sans text-neutral-600">${escapeHtml(what)}</span></span>
         ${r.limit ? `<span class="text-xs font-bold ${r.over ? 'text-red-700' : 'text-neutral-500'}">${r.bytes.toLocaleString()} / ${r.limit.toLocaleString()} Byte${r.over ? ' 초과' : ''}</span>` : ''}

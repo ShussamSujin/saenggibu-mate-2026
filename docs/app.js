@@ -731,6 +731,9 @@ function setLength(key, id) {
 // 2. 금지어·오류 실시간 점검 엔진 (규칙은 rules.js 의 CHECK_RULES)
 // =========================================================================
 // area: 영역 이름(rules.js 의 AREA 값). 영역 전용 규칙(rule.areas)은 해당 영역에서만 검사한다.
+const SEVERITY_ORDER = { critical: 0, warn: 1, recommend: 2 };
+function markClass(sev) { return sev === 'critical' ? 'err-mark-critical' : sev === 'recommend' ? 'err-mark-recommend' : 'err-mark-warn'; }
+
 function analyzeText(text, area) {
   if (!text || !text.trim()) return { matches: [], highlightedHtml: '', grouped: {} };
 
@@ -751,7 +754,7 @@ function analyzeText(text, area) {
 
   rawMatches.sort((a, b) => {
     if (a.start !== b.start) return a.start - b.start;
-    if (a.rule.severity !== b.rule.severity) return a.rule.severity === 'critical' ? -1 : 1;
+    if (a.rule.severity !== b.rule.severity) return SEVERITY_ORDER[a.rule.severity] - SEVERITY_ORDER[b.rule.severity];
     return (b.end - b.start) - (a.end - a.start);
   });
 
@@ -769,7 +772,7 @@ function analyzeText(text, area) {
   const grouped = {};
   for (const item of resolved) {
     if (item.start > cursor) html += escapeHtml(text.slice(cursor, item.start));
-    const cls = item.rule.severity === 'critical' ? 'err-mark-critical' : 'err-mark-warn';
+    const cls = markClass(item.rule.severity);
     const titleAttr = escapeHtml(`[${item.rule.category}] ${item.rule.reason}`);
     html += `<mark class="${cls}" title="${titleAttr}">${escapeHtml(item.word)}</mark>`;
     cursor = item.end;
@@ -808,7 +811,7 @@ function renderCompactCheckPanel(containerId, text, area) {
     return `
       <div class="bg-white border-2 border-red-300 rounded-xl p-2.5 text-xs">
         <div class="flex flex-wrap items-center gap-1.5 mb-1">
-          <span class="px-2 py-0.5 rounded-md ${rule.severity === 'critical' ? 'bg-red-600 text-white' : 'bg-orange-500 text-white'} font-bold">${rule.category}</span>
+          <span class="px-2 py-0.5 rounded-md ${rule.severity === 'critical' ? 'bg-red-600 text-white' : rule.severity === 'recommend' ? 'bg-sky-600 text-white' : 'bg-orange-500 text-white'} font-bold">${rule.category}</span>
           <span class="font-bold text-red-700">${wordList}</span>
         </div>
         <p class="text-neutral-700">${rule.reason}</p>
@@ -1819,10 +1822,11 @@ function runStandaloneChecker() {
       `<span class="inline-block px-2 py-0.5 rounded-md bg-red-100 text-red-700 border border-red-400 font-bold text-xs">"${escapeHtml(w)}"</span>`
     ).join(' ');
     const critical = rule.severity === 'critical';
+    const rec = rule.severity === 'recommend';
     return `
-      <div class="rounded-2xl border-2 ${critical ? 'border-red-500 bg-red-50/70' : 'border-orange-400 bg-orange-50/70'} p-3.5 space-y-1.5">
+      <div class="rounded-2xl border-2 ${critical ? 'border-red-500 bg-red-50/70' : rec ? 'border-sky-400 bg-sky-50/70' : 'border-orange-400 bg-orange-50/70'} p-3.5 space-y-1.5">
         <div class="flex flex-wrap items-center gap-2">
-          <span class="px-2.5 py-0.5 rounded-lg ${critical ? 'bg-red-600' : 'bg-orange-500'} text-white font-display text-xs">${rule.category}</span>
+          <span class="px-2.5 py-0.5 rounded-lg ${critical ? 'bg-red-600' : rec ? 'bg-sky-600' : 'bg-orange-500'} text-white font-display text-xs">${rule.category}</span>
           <div class="flex flex-wrap gap-1">${wordPills}</div>
         </div>
         <p class="text-xs text-neutral-800 leading-relaxed">${rule.reason}</p>
