@@ -289,7 +289,9 @@ function pdfExtraIssues(text, area) {
       if (ed) add(b.start + ed.index, b.start + ed.index + ed[0].length, '판본·부가 정보', 'warn', '판본이나 표지 같은 부가 정보는 빼고 도서명(저자)만 적으세요.');
     }
     if (/\.\s*$/.test(text)) add(text.length - 1, text.length, '독서활동 마침표', 'warn', '독서활동은 도서명(저자) 목록이라 끝에 마침표를 찍지 않습니다.');
-  } else if (text.trim() && !/[.]\s*$/.test(text)) {
+  } else if (text.trim() && !/[.]\s*$/.test(text)
+    // 자율동아리 소개, 방과후학교스포츠클럽·청소년단체 이름으로 끝나면 마침표를 찍지 않는다.
+    && !/\([^()]*(?:자율\s*동아리|방과후학교\s*스포츠\s*클럽|청소년\s*단체)[^()]*\)[^()]*$/.test(text)) {
     const t = text.replace(/\s+$/, '');
     add(Math.max(0, t.length - 1), t.length, '문장 끝 마침표 없음', 'warn', '문장을 마침표로 끝내세요.');
   }

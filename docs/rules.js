@@ -46,7 +46,7 @@ const CHECK_RULES = [
     id: 'outsideProgram',
     category: '방과후·온라인 공개강좌 기재 불가',
     severity: 'critical',
-    pattern: /방과\s?후(?:\s?학교)?|K-?MOOC|MOOC|MOOK|KOCW|케이무크|무크/gi,
+    pattern: /방과\s?후(?!\s?학교\s?스포츠\s?클럽)(?:\s?학교)?|K-?MOOC|MOOC|MOOK|KOCW|케이무크|무크/gi,
     reason: "방과후학교 활동은 학교생활기록부 어느 항목에도 기재할 수 없고, K-MOOC·MOOK·KOCW 등 온라인 공개강좌 관련 사항도 기재 불가입니다. (p104)",
     suggestion: "삭제하고 정규교육과정 수업 안에서 관찰한 내용만 남기세요."
   },
