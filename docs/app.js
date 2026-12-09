@@ -738,6 +738,14 @@ function analyzeText(text, area) {
   if (!text || !text.trim()) return { matches: [], highlightedHtml: '', grouped: {} };
 
   const rawMatches = [];
+  // 공문에서 정한 기재 문구는 통째로 점검에서 뺀다.
+  const allowedSpans = [];
+  for (const re of (typeof ALLOWED_PHRASES !== 'undefined' ? ALLOWED_PHRASES : [])) {
+    const r = new RegExp(re.source, re.flags);
+    let m;
+    while ((m = r.exec(text)) !== null) { allowedSpans.push([m.index, m.index + m[0].length]); if (!m[0].length) r.lastIndex++; }
+  }
+  const inAllowed = (s, e) => allowedSpans.some(([a, b]) => s >= a && e <= b);
   for (const rule of CHECK_RULES) {
     if (rule.areas && !rule.areas.includes(area)) continue;
     const regex = new RegExp(rule.pattern.source, rule.pattern.flags);
@@ -748,6 +756,7 @@ function analyzeText(text, area) {
         continue;
       }
       if (rule.allow && rule.allow.test(m[0])) continue;
+      if (inAllowed(m.index, m.index + m[0].length)) continue;
       rawMatches.push({ start: m.index, end: m.index + m[0].length, word: m[0], rule });
     }
   }
