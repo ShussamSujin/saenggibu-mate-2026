@@ -1326,6 +1326,33 @@ function renderHelperBank() {
   `).join('');
 }
 
+function renderReadingLeaderBank() {
+  const box = document.getElementById('readingLeaderCards');
+  if (!box) return;
+  box.innerHTML = READING_LEADER_BANK.map((text, idx) => `
+    <div class="rounded-2xl border-2 border-ink bg-cream p-3.5 flex flex-col justify-between gap-2.5">
+      <p class="text-xs sm:text-sm text-neutral-800 leading-relaxed">${escapeHtml(text)}</p>
+      <div class="flex flex-wrap gap-1.5 pt-1">
+        <button type="button" onclick="useReadingLeaderText(${idx}, 'copy')" class="pouch-btn bg-white hover:bg-sunPouch px-2.5 py-1 rounded-xl font-display text-xs">📋 복사</button>
+        <button type="button" onclick="useReadingLeaderText(${idx}, 'memo')" class="pouch-btn bg-sunPouch hover:bg-[#f5cf3d] px-2.5 py-1 rounded-xl font-display text-xs">🧡 자율 및 자치 메모에 담기</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function useReadingLeaderText(idx, how) {
+  const text = READING_LEADER_BANK[idx];
+  if (!text) return;
+  if (how === 'copy') return copyToClipboard(text);
+  switchMainTab('changche');
+  switchChangcheSub('자율·자치활동');
+  const memo = document.getElementById('changcheMemo');
+  memo.value = memo.value.trim() ? `${memo.value.trim()}
+${text}` : text;
+  memo.focus();
+  showToast('독서부장 문구를 자율 및 자치 메모에 담았습니다. 관찰한 내용에 맞게 고쳐 주세요.');
+}
+
 function useHelperText(idx, how) {
   const text = helperTexts(document.getElementById('helperRole').value, Number(document.getElementById('helperTerm').value))[idx];
   if (!text) return;
@@ -2118,6 +2145,7 @@ window.addEventListener('DOMContentLoaded', () => {
   renderOfficerPresets();
   renderOfficerBank();
   renderHelperBank();
+  renderReadingLeaderBank();
   renderSoftBank();
   initSeteukChips();
   renderCcPick();
