@@ -65,6 +65,7 @@ function closeModal(id) {
 const MODAL_IDS = ['guideModal', 'bookmarkModal', 'deleteConfirmModal', 'settingsModal'];
 
 async function copyToClipboard(text) {
+  text = oneParagraph(text);
   try {
     if (navigator.clipboard && window.isSecureContext) {
       await navigator.clipboard.writeText(text);
@@ -238,8 +239,14 @@ async function streamAI(payload, signal, onText) {
   }
 }
 
+// AI가 만든 문구와 복사하는 문구는 줄바꿈 없이 한 문단으로 만든다.
+// (기재요령상 문단 단위 줄바꿈은 허용되므로 점검기에서는 오류로 잡지 않는다.)
+function oneParagraph(text) {
+  return String(text).replace(/[ \t]*\r?\n\s*/g, ' ').replace(/ {2,}/g, ' ').trim();
+}
+
 function cleanAiText(text) {
-  return text.trim().replace(/^["'“”‘’`]+|["'“”‘’`]+$/g, '').trim();
+  return oneParagraph(text).replace(/^["'“”‘’`]+|["'“”‘’`]+$/g, '').trim();
 }
 
 // 편집기 4곳(세특·창체·행특·점검기)의 공통 정보
