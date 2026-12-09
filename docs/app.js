@@ -861,6 +861,7 @@ const TAB_BG_MAP = {
   haengteuk: 'bg-pinkPouch',
   checker: 'bg-mintPouch',
   mistakes: 'bg-butterPouch',
+  pdfcheck: 'bg-skyPouch',
   reading: 'bg-mustardPouch',
   bookmarks: 'bg-butterPouch',
 };
@@ -889,6 +890,7 @@ function switchMainTab(tabId) {
   }
   if (tabId === 'checker') runStandaloneChecker();
   if (tabId === 'mistakes') renderMistakes();
+  if (tabId === 'pdfcheck' && typeof initPdfDrop === 'function') initPdfDrop();
 }
 
 // =========================================================================
