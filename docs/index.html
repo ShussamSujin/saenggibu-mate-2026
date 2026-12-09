@@ -704,6 +704,10 @@
             <select id="helperTerm" onchange="renderHelperBank()" class="w-full px-3 py-2 rounded-xl border-2 border-ink bg-white font-bold text-xs sm:text-sm"></select>
           </div>
         </div>
+        <div>
+          <label for="helperObs" class="block text-xs font-bold mb-1">이 학생에게서 본 모습 <span class="font-normal text-neutral-500">(선택 · ✨ AI로 고쳐 담기를 누를 때 반영합니다. 학생 이름은 적지 마세요)</span></label>
+          <input id="helperObs" type="text" maxlength="300" placeholder="예: 쉬는 시간마다 분리수거함을 정리하고 친구들에게 분리 방법을 알려 줌" class="w-full px-3 py-2 rounded-xl border-2 border-ink bg-cream focus:bg-white text-xs sm:text-sm" />
+        </div>
         <div id="helperBankCards" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
         <div class="bg-cream border-2 border-dashed border-ink rounded-xl p-3 text-xs text-neutral-800 space-y-1 leading-relaxed">
           <div class="font-bold">📌 도우미 운영 안내 (과학정보부)</div>
@@ -721,6 +725,10 @@
         <div class="font-display text-sm sm:text-base">5. 독서부장 학생에게 쓰는 문구 (1, 2학년)</div>
         <p class="text-xs text-neutral-500 leading-relaxed">2026 독서부장 생기부 작성 예시입니다. 1학년과 2학년 예시가 같습니다. 부장은 임원이 아니므로 기간을 붙이지 않습니다.</p>
         <p class="rounded-xl bg-red-50 border-2 border-red-500 px-3 py-2 text-xs sm:text-sm text-red-800 font-bold">※ 예시 문구를 그대로 붙여 넣지 말고 담임 선생님께서 관찰하신 내용에 맞게 고쳐 입력해 주세요.</p>
+        <div>
+          <label for="readingLeaderObs" class="block text-xs font-bold mb-1">이 학생에게서 본 모습 <span class="font-normal text-neutral-500">(선택 · ✨ AI로 고쳐 담기를 누를 때 반영합니다. 학생 이름은 적지 마세요)</span></label>
+          <input id="readingLeaderObs" type="text" maxlength="300" placeholder="예: 반납 전날 도서 번호를 직접 맞춰 보고 빠진 책을 찾아 정리함" class="w-full px-3 py-2 rounded-xl border-2 border-ink bg-cream focus:bg-white text-xs sm:text-sm" />
+        </div>
         <div id="readingLeaderCards" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
       </div>
     </section>

@@ -1321,9 +1321,49 @@ function renderHelperBank() {
       <div class="flex flex-wrap gap-1.5 pt-1">
         <button type="button" onclick="useHelperText(${idx}, 'copy')" class="pouch-btn bg-white hover:bg-sunPouch px-2.5 py-1 rounded-xl font-display text-xs">📋 복사</button>
         <button type="button" onclick="useHelperText(${idx}, 'memo')" class="pouch-btn bg-sunPouch hover:bg-[#f5cf3d] px-2.5 py-1 rounded-xl font-display text-xs">🧡 자율 및 자치 메모에 담기</button>
+        <button type="button" onclick="useHelperText(${idx}, 'ai')" class="ai-btn pouch-btn bg-apricotPouch hover:bg-[#f9aa75] px-2.5 py-1 rounded-xl font-display text-xs">✨ AI로 고쳐 담기</button>
       </div>
     </div>
   `).join('');
+}
+
+// 예시 문구를 이 학생에게 맞게 AI로 고쳐 창체 자율 메모에 담는다. 담임이 본 모습을 적으면 그 내용만 반영한다.
+async function aiTailorToMemo(text, obsId, label) {
+  if (aiBusy) return showToast('다른 AI 작업이 진행 중입니다. 끝난 뒤 다시 눌러 주세요.', 'error');
+  if (aiState.status === 'offline') return showToast('AI 서버가 아직 연결되지 않았습니다.', 'error');
+  if (aiState.codeRequired && !getAccessCode()) {
+    showToast('AI를 쓰려면 접근 코드를 먼저 입력해 주세요.', 'error');
+    return openSettingsModal();
+  }
+  const obs = (document.getElementById(obsId)?.value || '').trim();
+  const instruction = [
+    obs ? `담임교사가 이 학생에게서 직접 본 모습: ${obs}. 이 내용을 반영해 이 학생에게 맞는 문장으로 고쳐 주세요. 적힌 것 말고 다른 활동이나 성과는 더하지 않습니다.`
+        : '같은 뜻과 사실은 그대로 두고 다른 학생 문구와 겹치지 않도록 표현과 문장 구성을 바꿔 주세요. 새 활동이나 성과는 더하지 않습니다.',
+    '괄호 안의 활동 기간은 글자 하나 바꾸지 말고 그대로 둡니다. 결과는 한두 문장으로 쓰고 문장만 답합니다.',
+  ].join(' ');
+  const controller = new AbortController();
+  aiBusy = { controller, key: 'changche' };
+  document.querySelectorAll('.ai-btn').forEach(b => { b.disabled = true; });
+  showToast(`${label} 문구를 AI가 고치고 있습니다…`);
+  try {
+    let out = '';
+    await streamAI({ action: 'refine', text, instruction, maxBytes: 1500 }, controller.signal, (chunk) => { out += chunk; });
+    out = cleanAiText(out);
+    if (!out) throw new Error('AI가 문구를 돌려주지 않았습니다. 다시 눌러 주세요.');
+    switchMainTab('changche');
+    switchChangcheSub('자율·자치활동');
+    const memo = document.getElementById('changcheMemo');
+    memo.value = memo.value.trim() ? `${memo.value.trim()}\n${out}` : out;
+    memo.focus();
+    showToast(`AI가 고친 ${label} 문구를 자율 및 자치 메모에 담았습니다. 사실과 맞는지 확인해 주세요.`);
+  } catch (err) {
+    if (err.name === 'AbortError') showToast('AI 작업을 중지했습니다.');
+    else if (err.status === 401) { showToast('접근 코드가 올바르지 않습니다. 다시 입력해 주세요.', 'error'); openSettingsModal(); }
+    else showToast(err.message || 'AI 작업 중 오류가 발생했습니다.', 'error');
+  } finally {
+    aiBusy = null;
+    document.querySelectorAll('.ai-btn').forEach(b => { b.disabled = false; });
+  }
 }
 
 function renderReadingLeaderBank() {
@@ -1335,6 +1375,7 @@ function renderReadingLeaderBank() {
       <div class="flex flex-wrap gap-1.5 pt-1">
         <button type="button" onclick="useReadingLeaderText(${idx}, 'copy')" class="pouch-btn bg-white hover:bg-sunPouch px-2.5 py-1 rounded-xl font-display text-xs">📋 복사</button>
         <button type="button" onclick="useReadingLeaderText(${idx}, 'memo')" class="pouch-btn bg-sunPouch hover:bg-[#f5cf3d] px-2.5 py-1 rounded-xl font-display text-xs">🧡 자율 및 자치 메모에 담기</button>
+        <button type="button" onclick="useReadingLeaderText(${idx}, 'ai')" class="ai-btn pouch-btn bg-apricotPouch hover:bg-[#f9aa75] px-2.5 py-1 rounded-xl font-display text-xs">✨ AI로 고쳐 담기</button>
       </div>
     </div>
   `).join('');
@@ -1344,6 +1385,7 @@ function useReadingLeaderText(idx, how) {
   const text = READING_LEADER_BANK[idx];
   if (!text) return;
   if (how === 'copy') return copyToClipboard(text);
+  if (how === 'ai') return aiTailorToMemo(text, 'readingLeaderObs', '독서부장');
   switchMainTab('changche');
   switchChangcheSub('자율·자치활동');
   const memo = document.getElementById('changcheMemo');
@@ -1357,6 +1399,7 @@ function useHelperText(idx, how) {
   const text = helperTexts(document.getElementById('helperRole').value, Number(document.getElementById('helperTerm').value))[idx];
   if (!text) return;
   if (how === 'copy') return copyToClipboard(text);
+  if (how === 'ai') return aiTailorToMemo(text, 'helperObs', '도우미');
   switchMainTab('changche');
   switchChangcheSub('자율·자치활동');
   const memo = document.getElementById('changcheMemo');
