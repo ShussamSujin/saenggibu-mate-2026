@@ -1036,7 +1036,7 @@ function renderCcPick() {
       <div class="flex flex-wrap gap-1.5">${['1학년', '2학년', '3학년'].map(g => {
         const active = g === activeCareerGrade;
         return `<button type="button" onclick="activeCareerGrade='${g}';renderCcPick()" aria-pressed="${active}" class="px-4 py-1.5 rounded-xl border-2 border-ink font-display text-sm transition ${active ? 'bg-sunPouch shadow-[2px_2px_0px_#222]' : 'bg-cream hover:bg-white'}">${g}</button>`;
-      }).join('')}</div>` + CAREER_GROUPS.filter(g => g.grade === activeCareerGrade || g.grade === '공통').map(g => `
+      }).join('')}</div>` + (activeCareerGrade !== '1학년' ? tripGuideHtml() : '') + CAREER_GROUPS.filter(g => g.grade === activeCareerGrade || g.grade === '공통').map(g => `
       <div>
         <div class="font-display text-sm mb-1.5">${escapeHtml(g.group)}</div>
         <div class="flex flex-col gap-1.5">${g.items.map(a => {
@@ -1055,6 +1055,51 @@ function renderCcPick() {
 
   document.getElementById('ccAttitudeChips').innerHTML = CHANGCHE_ATTITUDES.map((a, i) =>
     chipButton(a, pickedAttitudes.has(a), `toggleAttitudePick(${i})`, 'bg-sunPouch')).join('');
+}
+
+// ---------- 수련활동과 테마형 교육활동 기재 안내 (2, 3학년) ----------
+function tripGuideHtml() {
+  const g = TRIP_GUIDE;
+  return `<details class="rounded-2xl border-2 border-red-500 bg-red-50 p-3 text-xs sm:text-sm">
+    <summary class="cursor-pointer font-display text-red-700 text-sm">🏕️ 수련활동과 테마형 교육활동 기재 안내 (2, 3학년 · 참여한 학생만)</summary>
+    <div class="mt-3 space-y-3">
+      <p class="text-red-900">본교 2, 3학년의 수련활동과 테마형 교육활동은 학교교육계획에서 진로활동으로 편성되어 있어 참여한 학생의 <strong>진로활동 특기사항</strong>에 입력할 수 있습니다.</p>
+      <div>
+        <div class="font-display text-ink mb-1">입력 근거</div>
+        <ul class="space-y-1">${g.basis.map(([k, v, p]) => `<li class="rounded-xl bg-white border-2 border-ink px-2.5 py-1.5"><strong>${escapeHtml(k)}</strong> ${escapeHtml(v)} <span class="text-neutral-500">(${p})</span></li>`).join('')}</ul>
+      </div>
+      <div>
+        <div class="font-display text-red-700 mb-1">입력할 때 꼭 지킬 것</div>
+        <ul class="space-y-1 text-red-900">${g.rules.map(([k, v]) => `<li>• <strong>${escapeHtml(k)}</strong>: ${escapeHtml(v)}</li>`).join('')}</ul>
+      </div>
+      <div>
+        <div class="font-display text-ink mb-1">예시 문장 <span class="font-sans text-neutral-600">(참고용입니다. 그대로 붙여 넣지 말고 학생의 실제 활동과 모습으로 바꾸어 주세요)</span></div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2">${g.examples.map((e, i) => `
+          <div class="rounded-xl bg-white border-2 border-ink p-2.5 flex flex-col justify-between gap-2">
+            <div><span class="inline-block px-2 py-0.5 rounded-lg bg-cream border border-ink font-display text-xs">${escapeHtml(e.tag)}</span>
+            <p class="mt-1.5 leading-relaxed text-neutral-800">${escapeHtml(e.text)}</p></div>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" onclick="useTripExample(${i}, 'copy')" class="pouch-btn bg-white hover:bg-sunPouch px-2.5 py-1 rounded-xl font-display text-xs">📋 복사</button>
+              <button type="button" onclick="useTripExample(${i}, 'memo')" class="pouch-btn bg-sunPouch hover:bg-[#f5cf3d] px-2.5 py-1 rounded-xl font-display text-xs">🧡 진로 메모에 담기</button>
+            </div>
+          </div>`).join('')}</div>
+      </div>
+      <div>
+        <div class="font-display text-ink mb-1">입력 전 점검</div>
+        <ul class="space-y-0.5">${g.checklist.map(c => `<li>☐ ${escapeHtml(c)}</li>`).join('')}</ul>
+      </div>
+    </div>
+  </details>`;
+}
+
+function useTripExample(idx, how) {
+  const e = TRIP_GUIDE.examples[idx];
+  if (!e) return;
+  if (how === 'copy') return copyToClipboard(e.text);
+  const memo = document.getElementById('changcheMemo');
+  memo.value = memo.value.trim() ? `${memo.value.trim()}\n${e.text}` : e.text;
+  memo.focus();
+  showToast('예시 문장을 메모에 담았습니다. 학생의 실제 모습으로 고쳐 주세요.');
 }
 
 // ---------- 활동 실시일 표시 (출결 확인용) ----------
