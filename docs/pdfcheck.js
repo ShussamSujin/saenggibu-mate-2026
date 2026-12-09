@@ -296,6 +296,8 @@ function pdfExtraIssues(text, area) {
   return iss;
 }
 
+const PDF_SKIP_RULES = new Set(['middleDot', 'quotes']);
+
 function checkPdfRecord(rec) {
   const area = pdfRecordArea(rec);
   // 희망분야 줄은 따로 떼어 본다.
@@ -304,7 +306,8 @@ function checkPdfRecord(rec) {
   if (hope && area === '진로활동') { rec.hope = hope[1].trim(); body = body.slice(0, hope.index); }
   rec.body = body;
   rec.area = area;
-  const base = area === '독서활동' ? [] : analyzeText(body, area).matches;
+  // PDF 점검에서는 가운뎃점과 따옴표는 잡지 않는다.
+  const base = area === '독서활동' ? [] : analyzeText(body, area).matches.filter(m => !PDF_SKIP_RULES.has(m.rule.id));
   const all = [...base, ...pdfExtraIssues(body, area), ...(rec.aiIssues || [])];
   all.sort((a, b) => a.start - b.start || (a.rule.severity === 'critical' ? -1 : 1));
   rec.issues = all;
