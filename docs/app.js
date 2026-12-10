@@ -1522,7 +1522,11 @@ function isPopularBook(b) {
 function groupBooks(items, q, by, source, popular = []) {
   const norm = bookNorm;
   const groups = new Map();
-  items.forEach(b => {
+  // 도서관 목록의 첫 100건에 들지 못한 유명한 책은 카카오 검색 결과에서 가져와 채운다.
+  const plain = b => norm(cleanBookTitle(b.title)) + '|' + norm(cleanBookAuthor(b.author).replace(/ 외$/, '').split(' ').pop());
+  const have = new Set(items.map(plain));
+  const missing = popular.filter(p => p.isbn && isPopularBook(p) && !have.has(plain(p)));
+  [...items, ...missing].forEach(b => {
     const key = norm(cleanBookTitle(b.title)) + '|' + norm(bookVol(b)) + '|' + norm(cleanBookAuthor(b.author));
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(b);
@@ -1547,6 +1551,7 @@ function groupBooks(items, q, by, source, popular = []) {
     b.hot = k === undefined ? 999 : k;
     const exact = by !== 'title' || (t === want && !bookVol(b));
     const near = by !== 'title' ? 0 : t === want ? 1 : t.startsWith(want) ? 2 : 3;
+    if (by === 'title' && !t.includes(want)) b.known = false; // 검색어가 다른 곳에 들어 있는 책은 앞세우지 않는다.
     b.tier = b.known && exact ? 0 : b.known ? 1 : exact && b.hot < 999 ? 2 : exact ? 3 : (b.hot < 999 ? 4 : 5) + near;
   });
   // 많이 읽는 책 → 제목이 똑같고 많이 찾는 책 → 제목이 똑같은 책 → 나머지
@@ -1573,7 +1578,7 @@ async function searchBooks(page = 1) {
   const q = document.getElementById('bookQuery').value.trim();
   const by = document.getElementById('bookBy').value;
   const status = document.getElementById('bookStatus');
-  if (q.length < 2) return showToast('검색어를 두 글자 이상 입력해 주세요.', 'error');
+  if (q.length < (by === 'title' ? 1 : 2)) return showToast(q ? '검색어를 두 글자 이상 입력해 주세요.' : '검색어를 입력해 주세요.', 'error');
   status.textContent = '책을 찾는 중입니다…';
   // 다음 쪽은 앞에서 찾은 곳에서 이어 찾는다.
   const src = page > 1 && q === bookQuery.q && by === bookQuery.by && bookQuery.source ? `&src=${bookQuery.source}` : '';
