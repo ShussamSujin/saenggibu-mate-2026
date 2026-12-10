@@ -1,6 +1,7 @@
 // /api/book : 도서 검색을 대신 호출한다. 키는 서버에만 두고 브라우저에는 제목·저자·발행처·ISBN만 돌려준다.
 //   NL_CERT_KEY 가 있으면 국립중앙도서관 ISBN 서지정보를 먼저 찾고, 거기에 책이 없거나 오류가 나면 KAKAO_REST_KEY 로 카카오 책 검색에서 한 번 더 찾는다.
 //   키가 하나만 있으면 그곳만 쓴다. 다음 쪽은 src=nl 또는 src=kakao 로 같은 곳에서 이어 찾는다.
+//   두 키가 모두 있으면 첫 쪽에서 카카오의 검색 순위도 함께 받아(popular) 많이 찾는 책을 앞에 놓는 데 쓴다.
 // 독서활동상황에는 ISBN에 등재된 도서만 입력할 수 있어 이 목록에서 찾아 '도서명(저자)'로 적는다.
 
 const NL_URL = "https://www.nl.go.kr/seoji/SearchApi.do";
@@ -103,9 +104,15 @@ export async function onBookGet({ request, env }) {
     return search(env, q, by, page);
   }
 
-  const first = await sources[0][1](env, q, by, page);
-  if (sources.length < 2 || (first.ok && (await first.clone().json()).items.length)) return first;
-  const second = await sources[1][1](env, q, by, page);
+  const [first, second] = await Promise.all(sources.map(([, search]) => search(env, q, by, page)));
+  if (!second) return first;
+  if (first.ok) {
+    const found = await first.clone().json();
+    if (found.items.length) {
+      const popular = second.ok ? (await second.json()).items.map(({ title, author }) => ({ title, author })) : [];
+      return json(200, { ...found, popular });
+    }
+  }
   // 두 번째에도 없거나 오류이면 첫 번째의 답을 그대로 보여 준다.
   return second.ok && (!first.ok || (await second.clone().json()).items.length) ? second : first;
 }

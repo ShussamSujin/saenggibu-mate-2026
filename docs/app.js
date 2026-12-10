@@ -1506,8 +1506,21 @@ function formatBook(b) {
 }
 
 // 같은 책(도서명과 저자가 같은 책)은 하나로 묶고, 국립중앙도서관 결과는 제목이 똑같은 책과 여러 번 나온 책을 앞에 둔다.
-function groupBooks(items, q, by, source) {
-  const norm = s => String(s || '').toLowerCase().replace(/[^0-9a-z가-힣ぁ-んァ-ヶ一-龥]/g, '');
+const bookNorm = s => String(s || '').toLowerCase().replace(/[^0-9a-z가-힣ぁ-んァ-ヶ一-龥]/g, '');
+
+// books.js 목록에 있는 책인지 본다. 제목이 같거나(부제는 달라도 됨) 저자의 성이 들어 있어야 한다.
+function isPopularBook(b) {
+  const title = bookNorm(cleanBookTitle(b.title)), author = bookNorm(cleanBookAuthor(b.author));
+  if (!author) return false;
+  return POPULAR_BOOKS.some(p => {
+    const want = bookNorm(p.title);
+    const sameTitle = title === want || (want.length >= 2 && cleanBookTitle(b.title).split(/\s*[:：\-–—]\s*|\s+(?=\d+(?:권)?$)/).some((x, i) => i === 0 && bookNorm(x) === want));
+    return sameTitle && author.includes(bookNorm(p.author.split(' ').pop()));
+  });
+}
+
+function groupBooks(items, q, by, source, popular = []) {
+  const norm = bookNorm;
   const groups = new Map();
   items.forEach(b => {
     const key = norm(cleanBookTitle(b.title)) + '|' + norm(bookVol(b)) + '|' + norm(cleanBookAuthor(b.author));
@@ -1515,19 +1528,45 @@ function groupBooks(items, q, by, source) {
     groups.get(key).push(b);
   });
   const want = norm(q);
-  const rank = (b) => {
-    if (by !== 'title') return 0;
-    const t = norm(cleanBookTitle(b.title));
-    return t === want ? (bookVol(b) ? 1 : 0) : t.startsWith(want) ? 2 : 3;
-  };
   const list = [...groups.values()].map(g => {
     // 띄어쓰기가 다른 표기가 섞이면 가장 많이 쓰인 표기를 보여 준다.
     const count = {};
     g.forEach(b => { const t = formatBook(b); count[t] = (count[t] || 0) + 1; });
     const best = g.reduce((a, b) => (count[formatBook(b)] > count[formatBook(a)] ? b : a));
-    return { ...best, same: g.length };
+    return { ...best, same: g.length, known: isPopularBook(best) };
   });
-  return source === 'nl' ? list.sort((a, b) => rank(a) - rank(b) || b.same - a.same) : list;
+  // 카카오 검색에서 몇 번째로 나온 책인지. 없으면 맨 뒤로 본다.
+  const order = new Map();
+  popular.forEach((p, i) => {
+    const key = norm(cleanBookTitle(p.title)) + '|' + norm(cleanBookAuthor(p.author).replace(/ 외$/, ''));
+    if (!order.has(key)) order.set(key, i);
+  });
+  list.forEach(b => {
+    const t = norm(cleanBookTitle(b.title));
+    const k = order.get(t + '|' + norm(cleanBookAuthor(b.author).replace(/ 외$/, '')));
+    b.hot = k === undefined ? 999 : k;
+    const exact = by !== 'title' || (t === want && !bookVol(b));
+    const near = by !== 'title' ? 0 : t === want ? 1 : t.startsWith(want) ? 2 : 3;
+    b.tier = b.known && exact ? 0 : b.known ? 1 : exact && b.hot < 999 ? 2 : exact ? 3 : (b.hot < 999 ? 4 : 5) + near;
+  });
+  // 많이 읽는 책 → 제목이 똑같고 많이 찾는 책 → 제목이 똑같은 책 → 나머지
+  return source === 'nl'
+    ? list.sort((a, b) => a.tier - b.tier || (a.known && b.known ? b.same - a.same : 0) || a.hot - b.hot || b.same - a.same)
+    : list.sort((a, b) => Number(b.known) - Number(a.known));
+}
+
+// 도서관이 한 번에 주는 목록에 들지 못한 유명한 책도 바로 찾을 수 있게 제목이나 저자가 맞는 책을 단추로 보여 준다.
+function popularMatches(q, by) {
+  const want = bookNorm(q);
+  if (by === 'isbn' || want.length < 2) return [];
+  const shown = new Set(bookResults.filter(b => b.known).map(b => bookNorm(cleanBookTitle(b.title))));
+  return POPULAR_BOOKS.filter(p => bookNorm(by === 'author' ? p.author : p.title).includes(want) && !shown.has(bookNorm(p.title))).slice(0, 12);
+}
+
+function searchPopular(title) {
+  document.getElementById('bookBy').value = 'title';
+  document.getElementById('bookQuery').value = title;
+  searchBooks();
 }
 
 async function searchBooks(page = 1) {
@@ -1544,7 +1583,7 @@ async function searchBooks(page = 1) {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || `검색 오류 (${res.status})`);
-    bookResults = groupBooks(data.items || [], q, by, data.source);
+    bookResults = groupBooks(data.items || [], q, by, data.source, data.popular);
     bookQuery = { q, by, page, total: data.total || 0, size: data.size || 20, source: data.source || '' };
     status.textContent = bookResults.length
       ? `모두 ${bookQuery.total.toLocaleString()}건 가운데 ${page}쪽을 보고 있습니다.${{ nl: ' (국립중앙도서관)', kakao: ' (카카오 책 검색)' }[bookQuery.source] || ''}`
@@ -1558,10 +1597,16 @@ async function searchBooks(page = 1) {
 
 function renderBookResults() {
   const box = document.getElementById('bookResults');
-  box.innerHTML = bookResults.map((b, i) => `
+  const more = bookQuery.page === 1 ? popularMatches(bookQuery.q, bookQuery.by) : [];
+  const chips = more.length ? `
+    <div class="rounded-2xl border-2 border-ink bg-white p-3 space-y-2">
+      <div class="text-xs font-bold">⭐ 많이 읽는 책에서 찾기</div>
+      <div class="flex flex-wrap gap-2">${more.map(p => `<button type="button" data-title="${escapeHtml(p.title)}" onclick="searchPopular(this.dataset.title)" class="pouch-btn bg-mustardPouch px-3 py-1 rounded-xl text-xs font-bold">${escapeHtml(p.title)}(${escapeHtml(p.author)})</button>`).join('')}</div>
+    </div>` : '';
+  box.innerHTML = chips + bookResults.map((b, i) => `
     <div class="rounded-2xl border-2 border-ink bg-cream p-3 flex items-start justify-between gap-3">
       <div class="min-w-0 space-y-0.5">
-        <div class="font-bold text-sm sm:text-base break-words">${escapeHtml(formatBook(b))}</div>
+        <div class="font-bold text-sm sm:text-base break-words">${escapeHtml(formatBook(b))}${b.known ? ' <span class="inline-block align-middle text-[11px] font-bold px-2 py-0.5 rounded-full border border-ink bg-mustardPouch">⭐ 많이 읽는 책</span>' : ''}</div>
         ${cleanBookTitle(b.title) !== b.title ? `<div class="text-[11px] text-neutral-500 break-words">목록의 제목: ${escapeHtml(b.title)}</div>` : ''}
         <div class="text-xs text-neutral-600 break-words">${escapeHtml([b.author, b.publisher, b.date ? b.date.slice(0, 4) : ''].filter(Boolean).join(' | '))}</div>
         <div class="text-[11px] text-neutral-500">ISBN ${escapeHtml(b.isbn || '확인 필요')}${b.same > 1 ? ` · 같은 책의 다른 판 ${b.same - 1}건을 묶었습니다` : ''}</div>
