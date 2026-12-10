@@ -1465,13 +1465,14 @@ let bookQuery = { q: '', by: 'title', page: 1, total: 0, size: 20, source: '' };
 function cleanBookAuthor(raw) {
   const ROLE = /\s*(?:지음|지은이|저자|글\s?[·,]?\s?그림|글|저|著|편저|공저|공편|엮음|편역|편|원작|원저|씀)$/;
   const NOT_AUTHOR = /옮김|옮긴이|역자|번역|그림|그린이|감수|사진|해설|낭독|편집자|역$/;
-  const LABEL = /^(?:(?:AI\s*)?(?:지은이|저자|글쓴이|글|원작|엮은이|편저자|저)\s*[:：]\s*)+/;
-  const parts = String(raw || '').split(/[;；]/).map(p => p.replace(/\s+번역\s*[:：].*$/, '').replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const LABEL = /^(?:(?:AI\s*)?(?:지은이|저자|글쓴이|글|원작자?|원저자|엮은이|편저자|저)\s*[:：]\s*)+/;
+  // '[저]', '[원작]'처럼 역할에 씌운 괄호는 벗긴다.
+  const parts = String(raw || '').replace(/\[\s*(저|지음|글|편|엮음|원작|원저|옮김|역|그림)\s*\]/g, '$1').split(/[;；]/).map(p => p.replace(/\s+번역\s*[:：].*$/, '').replace(/\s+/g, ' ').trim()).filter(p => /[0-9A-Za-z가-힣ぁ-んァ-ヶ一-龥]/.test(p));
   // '저자 : 가;저자 : 나;역자 : 다'처럼 사람마다 '저자'를 붙인 목록은 저자만 모두 모은다.
   const labeled = parts.filter(p => /^(?:AI\s*)?(?:지은이|저자|글쓴이)\s*[:：]/.test(p));
   let part = labeled.length ? labeled.map(p => p.replace(LABEL, '')).join(', ')
     : parts.find(p => /지음|저$|글|著|엮음|편저|원작/.test(p) && !/^(?:옮긴이|그린이|역자|감수)/.test(p))
-      || parts.find(p => !NOT_AUTHOR.test(p)) || parts[0] || '';
+      || parts.find(p => !NOT_AUTHOR.test(p)) || parts.find(p => !/^(?:옮긴이|역자|번역|그린이|그림|감수|낭독자?|편집자)\s*[:：]/.test(p)) || '';
   part = part.replace(LABEL, '');
   let names = part.split(/\s*(?:,|ㆍ|·|\/|\s&\s)\s*/).filter(Boolean);
   // '신현주 글/ 조혜진 그림'처럼 한 칸에 섞여 있으면 그린이와 옮긴이는 뺀다.
@@ -1492,11 +1493,14 @@ function cleanBookTitle(raw) {
   return out || t;
 }
 
+// '010', '0195' 같은 총서 번호, 점자책을 나눈 '2-2', 제목에 이미 들어 있는 권수는 붙이지 않는다.
+function bookVol(b) {
+  const vol = String(b.vol || '').trim();
+  return /^0|^\d{3,}$|^\d+-\d+$/.test(vol) || cleanBookTitle(b.title).split(' ').includes(vol) ? '' : vol;
+}
+
 function formatBook(b) {
-  const name = cleanBookTitle(b.title);
-  // '010', '0195' 같은 총서 번호와 제목에 이미 들어 있는 권수는 붙이지 않는다.
-  const vol = /^0|^\d{3,}$/.test(b.vol || '') || name.split(' ').includes(b.vol) ? '' : b.vol;
-  const title = [name, vol].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+  const title = [cleanBookTitle(b.title), bookVol(b)].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
   const author = cleanBookAuthor(b.author);
   return author ? `${title}(${author})` : title;
 }
@@ -1506,7 +1510,7 @@ function groupBooks(items, q, by, source) {
   const norm = s => String(s || '').toLowerCase().replace(/[^0-9a-z가-힣ぁ-んァ-ヶ一-龥]/g, '');
   const groups = new Map();
   items.forEach(b => {
-    const key = norm(cleanBookTitle(b.title)) + '|' + norm(b.vol) + '|' + norm(cleanBookAuthor(b.author));
+    const key = norm(cleanBookTitle(b.title)) + '|' + norm(bookVol(b)) + '|' + norm(cleanBookAuthor(b.author));
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(b);
   });
@@ -1514,7 +1518,7 @@ function groupBooks(items, q, by, source) {
   const rank = (b) => {
     if (by !== 'title') return 0;
     const t = norm(cleanBookTitle(b.title));
-    return t === want ? (b.vol ? 1 : 0) : t.startsWith(want) ? 2 : 3;
+    return t === want ? (bookVol(b) ? 1 : 0) : t.startsWith(want) ? 2 : 3;
   };
   const list = [...groups.values()].map(g => {
     // 띄어쓰기가 다른 표기가 섞이면 가장 많이 쓰인 표기를 보여 준다.
