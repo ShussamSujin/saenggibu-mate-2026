@@ -1455,7 +1455,7 @@ function renderMistakes(idx) {
 }
 
 // =========================================================================
-// 독서활동 탭: 카카오 책 검색에서 찾고, 없으면 국립중앙도서관 ISBN 서지정보에서 책을 찾아 '도서명(저자)'로 담는다.
+// 독서활동 탭: 국립중앙도서관 ISBN 서지정보에서 찾고, 없으면 카카오 책 검색에서 책을 찾아 '도서명(저자)'로 담는다.
 // =========================================================================
 const BOOK_URL = AI_URL.replace(/api\/ai$/, 'api/book');
 let bookResults = [];
@@ -1498,8 +1498,8 @@ async function searchBooks(page = 1) {
   const status = document.getElementById('bookStatus');
   if (q.length < 2) return showToast('검색어를 두 글자 이상 입력해 주세요.', 'error');
   status.textContent = '책을 찾는 중입니다…';
-  // 국립중앙도서관에서 찾은 책은 다음 쪽도 같은 곳에서 이어 찾는다.
-  const src = page > 1 && q === bookQuery.q && by === bookQuery.by && bookQuery.source === 'nl' ? '&src=nl' : '';
+  // 다음 쪽은 앞에서 찾은 곳에서 이어 찾는다.
+  const src = page > 1 && q === bookQuery.q && by === bookQuery.by && bookQuery.source ? `&src=${bookQuery.source}` : '';
   try {
     const res = await fetch(`${BOOK_URL}?by=${encodeURIComponent(by)}&page=${page}&q=${encodeURIComponent(q)}${src}`, {
       headers: { accept: 'application/json', 'x-access-code': getAccessCode() },
@@ -1509,7 +1509,7 @@ async function searchBooks(page = 1) {
     bookResults = data.items || [];
     bookQuery = { q, by, page, total: data.total || 0, source: data.source || '' };
     status.textContent = bookResults.length
-      ? `모두 ${bookQuery.total.toLocaleString()}건 가운데 ${page}쪽을 보고 있습니다.${bookQuery.source === 'nl' ? ' (국립중앙도서관에서 찾음)' : ''}`
+      ? `모두 ${bookQuery.total.toLocaleString()}건 가운데 ${page}쪽을 보고 있습니다.${{ nl: ' (국립중앙도서관)', kakao: ' (카카오 책 검색)' }[bookQuery.source] || ''}`
       : '찾는 책이 없습니다. 제목을 줄이거나 ISBN으로 다시 찾아보세요. 정기간행물은 나오지 않습니다.';
   } catch (e) {
     bookResults = [];

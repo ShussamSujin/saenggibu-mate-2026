@@ -1,7 +1,6 @@
 // /api/book : 도서 검색을 대신 호출한다. 키는 서버에만 두고 브라우저에는 제목·저자·발행처·ISBN만 돌려준다.
-//   KAKAO_REST_KEY 가 있으면 카카오 책 검색을 쓰고, 카카오에 책이 없거나 오류가 나면 NL_CERT_KEY 로 국립중앙도서관 ISBN 서지정보에서 한 번 더 찾는다.
-//   KAKAO_REST_KEY 가 없으면 국립중앙도서관만 쓴다. 다음 쪽은 src=nl 로 같은 곳에서 이어 찾는다.
-//   BOOK_SOURCE 를 "nl" 로 두면 두 키가 다 있어도 국립중앙도서관을 쓴다.
+//   NL_CERT_KEY 가 있으면 국립중앙도서관 ISBN 서지정보를 먼저 찾고, 거기에 책이 없거나 오류가 나면 KAKAO_REST_KEY 로 카카오 책 검색에서 한 번 더 찾는다.
+//   키가 하나만 있으면 그곳만 쓴다. 다음 쪽은 src=nl 또는 src=kakao 로 같은 곳에서 이어 찾는다.
 // 독서활동상황에는 ISBN에 등재된 도서만 입력할 수 있어 이 목록에서 찾아 '도서명(저자)'로 적는다.
 
 const NL_URL = "https://www.nl.go.kr/seoji/SearchApi.do";
@@ -82,8 +81,10 @@ export async function onBookGet({ request, env }) {
   const origin = request.headers.get("origin");
   if (origin && origin !== new URL(request.url).origin) return json(403, { error: "허용되지 않은 출처입니다." });
   if (!accessOk(request, env)) return json(401, { error: "접속 코드가 올바르지 않습니다. 오른쪽 위 설정에서 접속 코드를 입력해 주세요." });
-  const useKakao = Boolean(env.KAKAO_REST_KEY) && !(env.BOOK_SOURCE === "nl" && env.NL_CERT_KEY);
-  if (!useKakao && !env.NL_CERT_KEY) return json(503, { error: "도서 검색 인증키가 아직 등록되지 않았습니다. 관리자에게 알려 주세요." });
+  const sources = [];
+  if (env.NL_CERT_KEY) sources.push(["nl", searchNl]);
+  if (env.KAKAO_REST_KEY) sources.push(["kakao", searchKakao]);
+  if (!sources.length) return json(503, { error: "도서 검색 인증키가 아직 등록되지 않았습니다. 관리자에게 알려 주세요." });
 
   const ip = request.headers.get("cf-connecting-ip") || "unknown";
   if (!allow(ip, 120)) return json(429, { error: "검색이 너무 잦습니다. 잠시 뒤에 다시 해 주세요." });
@@ -93,14 +94,17 @@ export async function onBookGet({ request, env }) {
   const by = FIELDS[url.searchParams.get("by")] || "title";
   const page = Math.min(Math.max(parseInt(url.searchParams.get("page"), 10) || 1, 1), 20);
   if (q.length < 2) return json(400, { error: "검색어를 두 글자 이상 입력해 주세요." });
-  if (!useKakao) return searchNl(env, q, by, page);
-  if (env.NL_CERT_KEY && url.searchParams.get("src") === "nl") return searchNl(env, q, by, page);
 
-  const first = await searchKakao(env, q, by, page);
-  if (!env.NL_CERT_KEY || page > 1) return first;
-  if (first.ok && (await first.clone().json()).items.length) return first;
-  const second = await searchNl(env, q, by, page);
-  // 국립중앙도서관에도 없거나 오류이면 카카오의 답을 그대로 보여 준다.
+  if (page > 1) {
+    const src = url.searchParams.get("src");
+    const [, search] = sources.find(([name]) => name === src) || sources[0];
+    return search(env, q, by, page);
+  }
+
+  const first = await sources[0][1](env, q, by, page);
+  if (sources.length < 2 || (first.ok && (await first.clone().json()).items.length)) return first;
+  const second = await sources[1][1](env, q, by, page);
+  // 두 번째에도 없거나 오류이면 첫 번째의 답을 그대로 보여 준다.
   return second.ok && (!first.ok || (await second.clone().json()).items.length) ? second : first;
 }
 
