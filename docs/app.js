@@ -1459,19 +1459,25 @@ function renderMistakes(idx) {
 // =========================================================================
 const BOOK_URL = AI_URL.replace(/api\/ai$/, 'api/book');
 let bookResults = [];
-let bookQuery = { q: '', by: 'title', page: 1, total: 0, source: '' };
+let bookQuery = { q: '', by: 'title', page: 1, total: 0, size: 20, source: '' };
 
 // '지은이: 홍길동 ; 옮긴이: 김철수', '헤르만 헤세 지음 ; 전영애 옮김' 같은 표기에서 지은이만 남긴다. 두 명 이상이면 'OOO 외'.
 function cleanBookAuthor(raw) {
   const ROLE = /\s*(?:지음|지은이|저자|글\s?[·,]?\s?그림|글|저|著|편저|공저|공편|엮음|편역|편|원작|원저|씀)$/;
-  const NOT_AUTHOR = /옮김|옮긴이|역자|번역|그림|그린이|감수|사진|해설|역$/;
-  const parts = String(raw || '').split(/[;；]/).map(p => p.trim()).filter(Boolean);
-  let part = parts.find(p => /지은이|저자|지음|저$|글|著|엮음|편저|원작/.test(p) && !/^(?:옮긴이|그린이|역자|감수)/.test(p))
-    || parts.find(p => !NOT_AUTHOR.test(p)) || parts[0] || '';
-  part = part.replace(/^(?:지은이|저자|글쓴이|글|원작|엮은이|편저자|저)\s*[:：]\s*/, '');
-  const names = part.split(/\s*(?:,|ㆍ|·|\/|&)\s*/)
-    .map(n => n.replace(ROLE, '').replace(/\s*외\s*\d*\s*(?:인|명)?$/, '').trim())
-    .filter(Boolean);
+  const NOT_AUTHOR = /옮김|옮긴이|역자|번역|그림|그린이|감수|사진|해설|낭독|편집자|역$/;
+  const LABEL = /^(?:(?:AI\s*)?(?:지은이|저자|글쓴이|글|원작|엮은이|편저자|저)\s*[:：]\s*)+/;
+  const parts = String(raw || '').split(/[;；]/).map(p => p.replace(/\s+번역\s*[:：].*$/, '').replace(/\s+/g, ' ').trim()).filter(Boolean);
+  // '저자 : 가;저자 : 나;역자 : 다'처럼 사람마다 '저자'를 붙인 목록은 저자만 모두 모은다.
+  const labeled = parts.filter(p => /^(?:AI\s*)?(?:지은이|저자|글쓴이)\s*[:：]/.test(p));
+  let part = labeled.length ? labeled.map(p => p.replace(LABEL, '')).join(', ')
+    : parts.find(p => /지음|저$|글|著|엮음|편저|원작/.test(p) && !/^(?:옮긴이|그린이|역자|감수)/.test(p))
+      || parts.find(p => !NOT_AUTHOR.test(p)) || parts[0] || '';
+  part = part.replace(LABEL, '');
+  let names = part.split(/\s*(?:,|ㆍ|·|\/|\s&\s)\s*/).filter(Boolean);
+  // '신현주 글/ 조혜진 그림'처럼 한 칸에 섞여 있으면 그린이와 옮긴이는 뺀다.
+  const authors = names.filter(n => /글\s?[·,]?\s?그림$/.test(n) || !/(?:옮김|그림|감수|사진|해설|\s역)$/.test(n));
+  if (authors.length) names = authors;
+  names = names.map(n => n.replace(ROLE, '').replace(/\s*외\s*\d*\s*(?:인|명)?$/, '').trim()).filter(Boolean);
   if (!names.length) return '';
   const many = names.length > 1 || /외\s*\d*\s*(?:인|명)?$/.test(part.replace(ROLE, '').trim());
   return many ? `${names[0]} 외` : names[0];
@@ -1481,15 +1487,43 @@ function cleanBookAuthor(raw) {
 // '(상)', '(하)', '(1)', '(2권)'처럼 몇 권째인지 알려 주는 괄호는 남긴다.
 function cleanBookTitle(raw) {
   const KEEP = /^[\(\[（]\s*(?:[상중하上中下]|제?\d{1,3}\s?(?:권|부|편|집)?|[IVXⅠ-Ⅹ]{1,4})\s*[\)\]）]$/;
-  let t = String(raw || '').replace(/\s+/g, ' ').trim();
+  let t = String(raw || '').replace(/\s+/g, ' ').trim().replace(/^(?:오디오북|전자책)_/, '');
   const out = t.replace(/\s*[\(\[（][^\(\)\[\]（）]*[\)\]）]/g, m => (KEEP.test(m.trim()) ? m.trim() : '')).trim();
   return out || t;
 }
 
 function formatBook(b) {
-  const title = [cleanBookTitle(b.title), b.vol].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+  const name = cleanBookTitle(b.title);
+  // '010', '0195' 같은 총서 번호와 제목에 이미 들어 있는 권수는 붙이지 않는다.
+  const vol = /^0|^\d{3,}$/.test(b.vol || '') || name.split(' ').includes(b.vol) ? '' : b.vol;
+  const title = [name, vol].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
   const author = cleanBookAuthor(b.author);
   return author ? `${title}(${author})` : title;
+}
+
+// 같은 책(도서명과 저자가 같은 책)은 하나로 묶고, 국립중앙도서관 결과는 제목이 똑같은 책과 여러 번 나온 책을 앞에 둔다.
+function groupBooks(items, q, by, source) {
+  const norm = s => String(s || '').toLowerCase().replace(/[^0-9a-z가-힣ぁ-んァ-ヶ一-龥]/g, '');
+  const groups = new Map();
+  items.forEach(b => {
+    const key = norm(cleanBookTitle(b.title)) + '|' + norm(b.vol) + '|' + norm(cleanBookAuthor(b.author));
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(b);
+  });
+  const want = norm(q);
+  const rank = (b) => {
+    if (by !== 'title') return 0;
+    const t = norm(cleanBookTitle(b.title));
+    return t === want ? (b.vol ? 1 : 0) : t.startsWith(want) ? 2 : 3;
+  };
+  const list = [...groups.values()].map(g => {
+    // 띄어쓰기가 다른 표기가 섞이면 가장 많이 쓰인 표기를 보여 준다.
+    const count = {};
+    g.forEach(b => { const t = formatBook(b); count[t] = (count[t] || 0) + 1; });
+    const best = g.reduce((a, b) => (count[formatBook(b)] > count[formatBook(a)] ? b : a));
+    return { ...best, same: g.length };
+  });
+  return source === 'nl' ? list.sort((a, b) => rank(a) - rank(b) || b.same - a.same) : list;
 }
 
 async function searchBooks(page = 1) {
@@ -1506,8 +1540,8 @@ async function searchBooks(page = 1) {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || `검색 오류 (${res.status})`);
-    bookResults = data.items || [];
-    bookQuery = { q, by, page, total: data.total || 0, source: data.source || '' };
+    bookResults = groupBooks(data.items || [], q, by, data.source);
+    bookQuery = { q, by, page, total: data.total || 0, size: data.size || 20, source: data.source || '' };
     status.textContent = bookResults.length
       ? `모두 ${bookQuery.total.toLocaleString()}건 가운데 ${page}쪽을 보고 있습니다.${{ nl: ' (국립중앙도서관)', kakao: ' (카카오 책 검색)' }[bookQuery.source] || ''}`
       : '찾는 책이 없습니다. 제목을 줄이거나 ISBN으로 다시 찾아보세요. 정기간행물은 나오지 않습니다.';
@@ -1526,12 +1560,12 @@ function renderBookResults() {
         <div class="font-bold text-sm sm:text-base break-words">${escapeHtml(formatBook(b))}</div>
         ${cleanBookTitle(b.title) !== b.title ? `<div class="text-[11px] text-neutral-500 break-words">목록의 제목: ${escapeHtml(b.title)}</div>` : ''}
         <div class="text-xs text-neutral-600 break-words">${escapeHtml([b.author, b.publisher, b.date ? b.date.slice(0, 4) : ''].filter(Boolean).join(' | '))}</div>
-        <div class="text-[11px] text-neutral-500">ISBN ${escapeHtml(b.isbn || '확인 필요')}</div>
+        <div class="text-[11px] text-neutral-500">ISBN ${escapeHtml(b.isbn || '확인 필요')}${b.same > 1 ? ` · 같은 책의 다른 판 ${b.same - 1}건을 묶었습니다` : ''}</div>
       </div>
       <button type="button" onclick="addBook(${i})" class="pouch-btn bg-mustardPouch hover:bg-sunPouch px-3 py-1.5 rounded-xl font-display text-xs shrink-0">＋ 담기</button>
     </div>`).join('');
   const pager = document.getElementById('bookPager');
-  const last = Math.min(20, Math.ceil(bookQuery.total / 20));
+  const last = Math.min(20, Math.ceil(bookQuery.total / bookQuery.size));
   pager.innerHTML = bookResults.length && last > 1 ? `
     <button type="button" ${bookQuery.page <= 1 ? 'disabled' : ''} onclick="searchBooks(${bookQuery.page - 1})" class="pouch-btn bg-white px-3 py-1 rounded-xl font-display text-xs disabled:opacity-40">◀ 이전</button>
     <span class="text-xs font-bold">${bookQuery.page} / ${last}</span>

@@ -4,6 +4,8 @@
 // 독서활동상황에는 ISBN에 등재된 도서만 입력할 수 있어 이 목록에서 찾아 '도서명(저자)'로 적는다.
 
 const NL_URL = "https://www.nl.go.kr/seoji/SearchApi.do";
+// 화면에서 같은 책을 묶고 제목이 똑같은 책을 앞에 두므로 한 번에 많이 받는다.
+const NL_SIZE = 100;
 const FIELDS = { title: "title", author: "author", isbn: "isbn" };
 const KAKAO_URL = "https://dapi.kakao.com/v3/search/book";
 const KAKAO_TARGET = { title: "title", author: "person", isbn: "isbn" };
@@ -113,7 +115,7 @@ async function searchNl(env, q, by, page) {
   api.searchParams.set("cert_key", env.NL_CERT_KEY);
   api.searchParams.set("result_style", "json");
   api.searchParams.set("page_no", String(page));
-  api.searchParams.set("page_size", "20");
+  api.searchParams.set("page_size", String(NL_SIZE));
   api.searchParams.set(by, by === "isbn" ? q.replace(/[^0-9Xx]/g, "") : q);
 
   let data;
@@ -143,5 +145,5 @@ async function searchNl(env, q, by, page) {
     date: pick(d, "PUBLISH_PREDATE", "REAL_PUBLISH_DATE"),
   })).filter((b) => b.title);
 
-  return json(200, { total: Number(data.TOTAL_COUNT) || items.length, page, items, source: "nl" });
+  return json(200, { total: Number(data.TOTAL_COUNT) || items.length, page, size: NL_SIZE, items, source: "nl" });
 }
