@@ -1147,7 +1147,10 @@ function currentActivityDateBox() {
     return activityDateBox([{ label: activeJayulBankCat, dates: ACTIVITY_DATES.jayul[activeJayulBankCat] || [] }], ACTIVITY_DATES.jayulNote[activeJayulBankCat]);
   }
   if (currentChangcheSub === '동아리활동') return activityDateBox([{ label: '동아리활동', dates: ACTIVITY_DATES.club }]);
-  return activityDateBox(ACTIVITY_DATES.career[activeCareerGrade] || [], activeCareerGrade === '3학년' ? '3학년 진로체험의 날 등 학사일정에 없는 날짜는 운영 계획서에서 확인해 주세요.' : '');
+  return activityDateBox(ACTIVITY_DATES.career[activeCareerGrade] || [], ({
+    '1학년': '5.27.~5.29. 진로탐색활동은 창체 진로활동이 아니라 자유학기 진로탐색활동입니다. 이때 한 활동은 자유학기활동상황의 진로탐색활동에 적습니다.',
+    '3학년': '3학년 진로체험의 날 등 학사일정에 없는 날짜는 운영 계획서에서 확인해 주세요.',
+  })[activeCareerGrade] || '');
 }
 
 function selectJayulBankCat(gi) {

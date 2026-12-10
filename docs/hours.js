@@ -4,15 +4,16 @@ const SCHOOL_HOURS = {"1":[["03-03","화","A",[1,2],"입학식(1)/시업식(2,3)
 
 // 2026학년도 교육과정 편제표(2026학년전체 시트)의 운영 시수 [1학기, 2학기]
 const PLAN_HOURS = {
-  1: { A: [19, 18], G: [14, 15], P: [17, 17], S: [0, 0], C: [1, 18] },
+  1: { A: [19, 18], G: [14, 15], P: [17, 17], S: [0, 0], C: [1, 18], F: [17, 0] },
   2: { A: [19, 18], G: [14, 15], P: [17, 17], S: [0, 0], C: [18, 18] },
   3: { A: [18, 18], G: [14, 15], P: [17, 17], S: [1, 0], C: [18, 18] },
 };
-const HOUR_AREAS = [['A', '자율·자치활동'], ['G', '동아리활동'], ['P', '학교스포츠클럽'], ['S', '봉사활동'], ['C', '진로활동']];
+const HOUR_AREAS = [['A', '자율·자치활동'], ['G', '동아리활동'], ['P', '학교스포츠클럽'], ['S', '봉사활동'], ['C', '진로활동'], ['F', '자유학기 진로탐색활동 (진로활동에서 옮긴 시간, 창체 아님)']];
 const HOUR_NOTES = {
   1: [
     "4.2.(목) 봉사활동사전교육은 학사일정에 봉사(S)로 적혀 있지만, 1, 2학년은 편제표에 봉사 시수가 없어 자율·자치활동으로 셉니다. 2학년 자율활동 교시별 시수표도 같은 방식입니다.",
-    "1학년 1학기 진로활동은 편제표에서 17시간을 자유학기 진로탐색활동으로 옮겨 1시간입니다. 학사일정에는 진로(C)로 18시간이 표시되어 있으니 진로탐색활동(5.27.-5.29.) 등을 어느 항목에 입력하는지 교육과정 담당과 확인해 주세요.",
+    "5.27.(수)~5.29.(금) 진로탐색활동 15시간은 창체가 아니라 자유학기 진로탐색활동입니다. 1학기 창체 진로활동은 검사 시간 1시간(3.12. 진로표준화검사)만 셉니다.",
+    "3.13.과 4.9.의 진로 1시간씩도 자유학기로 셌습니다. 그래야 자유학기로 옮긴 시간이 편제표와 같은 17시간이 됩니다. 편제표의 자유학기 진로탐색활동 34시간은 이 17시간에 영어 17시간을 더한 것입니다.",
   ],
   2: ["4.2.(목) 봉사활동사전교육은 학사일정에 봉사(S)로 적혀 있지만, 1, 2학년은 편제표에 봉사 시수가 없어 자율·자치활동으로 셉니다. 2학년 자율활동 교시별 시수표도 같은 방식입니다."],
   3: ["3학년은 4.2.(목) 봉사활동사전교육 1시간이 편제표의 봉사활동 1시간입니다."],
@@ -20,8 +21,13 @@ const HOUR_NOTES = {
 let hoursGrade = 2;
 
 function hoursRowsFor(grade) {
-  // 1, 2학년은 봉사활동사전교육(S)을 자율·자치로 센다.
-  return (SCHOOL_HOURS[grade] || []).map(([d, w, k, ps, ev]) => ({ d, w, k: (grade !== 3 && k === 'S') ? 'A' : k, ps, ev, moved: grade !== 3 && k === 'S' }));
+  return (SCHOOL_HOURS[grade] || []).map(([d, w, k, ps, ev]) => {
+    // 1, 2학년은 봉사활동사전교육(S)을 자율·자치로 센다.
+    if (grade !== 3 && k === 'S') return { d, w, k: 'A', ps, ev, moved: '자율·자치로 셈' };
+    // 1학년 1학기 진로(C)는 진로표준화검사 1시간만 창체이고 나머지는 자유학기 진로탐색활동이다. (교육과정 담당 확인)
+    if (grade === 1 && k === 'C' && d < '08' && d !== '03-12') return { d, w, k: 'F', ps, ev, moved: '자유학기로 셈' };
+    return { d, w, k, ps, ev, moved: '' };
+  });
 }
 
 function renderSchoolHours(grade) {
@@ -37,11 +43,11 @@ function renderSchoolHours(grade) {
   const tabs = [1, 2, 3].map(n => `<button type="button" onclick="renderSchoolHours(${n})" class="pouch-btn ${n === g ? 'bg-sunPouch' : 'bg-white hover:bg-cream'} px-3 py-1 rounded-xl font-display text-sm">${n}학년</button>`).join('');
   const summary = HOUR_AREAS.map(([k, name]) => {
     const got = sum[k] || [0, 0];
-    const plan = PLAN_HOURS[g][k];
+    const plan = PLAN_HOURS[g][k] || [0, 0];
     const ok = got[0] === plan[0] && got[1] === plan[1];
     if (!got[0] && !got[1] && !plan[0] && !plan[1]) return '';
     return `<tr class="border-t-2 border-ink">
-      <td class="p-2 border-r-2 border-ink font-bold whitespace-nowrap">${name}</td>
+      <td class="p-2 border-r-2 border-ink font-bold">${name}</td>
       <td class="p-2 border-r-2 border-ink text-center">${got[0]} <span class="text-neutral-500">/ ${plan[0]}</span></td>
       <td class="p-2 border-r-2 border-ink text-center">${got[1]} <span class="text-neutral-500">/ ${plan[1]}</span></td>
       <td class="p-2 border-r-2 border-ink text-center font-bold">${got[0] + got[1]} <span class="text-neutral-500 font-normal">/ ${plan[0] + plan[1]}</span></td>
@@ -59,7 +65,7 @@ function renderSchoolHours(grade) {
         <td class="p-1.5 whitespace-nowrap">${r.ps.join(', ')}교시</td>
         <td class="p-1.5 text-center">${r.ps.length}</td>
         <td class="p-1.5 text-center font-bold">${acc}</td>
-        <td class="p-1.5">${escapeHtml(r.ev)}${r.moved ? ' <span class="text-sky-700">(자율·자치로 셈)</span>' : ''}</td>
+        <td class="p-1.5">${escapeHtml(r.ev)}${r.moved ? ` <span class="text-sky-700">(${r.moved})</span>` : ''}</td>
       </tr>`;
     }).join('');
     return `<details class="rounded-2xl border-2 border-ink bg-white">
