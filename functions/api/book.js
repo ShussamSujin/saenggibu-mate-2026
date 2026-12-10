@@ -1,5 +1,6 @@
 // /api/book : 도서 검색을 대신 호출한다. 키는 서버에만 두고 브라우저에는 제목·저자·발행처·ISBN만 돌려준다.
-//   KAKAO_REST_KEY 가 있으면 카카오 책 검색, 없고 NL_CERT_KEY 가 있으면 국립중앙도서관 ISBN 서지정보를 쓴다.
+//   KAKAO_REST_KEY 가 있으면 카카오 책 검색을 쓰고, 카카오에 책이 없거나 오류가 나면 NL_CERT_KEY 로 국립중앙도서관 ISBN 서지정보에서 한 번 더 찾는다.
+//   KAKAO_REST_KEY 가 없으면 국립중앙도서관만 쓴다. 다음 쪽은 src=nl 로 같은 곳에서 이어 찾는다.
 //   BOOK_SOURCE 를 "nl" 로 두면 두 키가 다 있어도 국립중앙도서관을 쓴다.
 // 독서활동상황에는 ISBN에 등재된 도서만 입력할 수 있어 이 목록에서 찾아 '도서명(저자)'로 적는다.
 
@@ -92,8 +93,18 @@ export async function onBookGet({ request, env }) {
   const by = FIELDS[url.searchParams.get("by")] || "title";
   const page = Math.min(Math.max(parseInt(url.searchParams.get("page"), 10) || 1, 1), 20);
   if (q.length < 2) return json(400, { error: "검색어를 두 글자 이상 입력해 주세요." });
-  if (useKakao) return searchKakao(env, q, by, page);
+  if (!useKakao) return searchNl(env, q, by, page);
+  if (env.NL_CERT_KEY && url.searchParams.get("src") === "nl") return searchNl(env, q, by, page);
 
+  const first = await searchKakao(env, q, by, page);
+  if (!env.NL_CERT_KEY || page > 1) return first;
+  if (first.ok && (await first.clone().json()).items.length) return first;
+  const second = await searchNl(env, q, by, page);
+  // 국립중앙도서관에도 없거나 오류이면 카카오의 답을 그대로 보여 준다.
+  return second.ok && (!first.ok || (await second.clone().json()).items.length) ? second : first;
+}
+
+async function searchNl(env, q, by, page) {
   const api = new URL(NL_URL);
   api.searchParams.set("cert_key", env.NL_CERT_KEY);
   api.searchParams.set("result_style", "json");
@@ -116,7 +127,7 @@ export async function onBookGet({ request, env }) {
     if (msg || data.ERR_CODE || data.RESULT === "ERROR") {
       return json(502, { error: "국립중앙도서관이 검색을 받아 주지 않았습니다. 인증키를 확인해 주세요." });
     }
-    return json(200, { total: 0, page, items: [] });
+    return json(200, { total: 0, page, items: [], source: "nl" });
   }
 
   const items = data.docs.map((d) => ({

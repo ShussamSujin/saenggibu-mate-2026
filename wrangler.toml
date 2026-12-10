@@ -12,7 +12,7 @@ binding = "ASSETS"
 #   ANTHROPIC_API_KEY  (Secret, 필수)  Claude API 키
 #   ACCESS_CODES       (Secret, 권장)  선생님들께 나눠 줄 접근 코드. 쉼표로 여러 개 가능
 #   KAKAO_REST_KEY     (Secret, 선택)  카카오 REST API 키. 독서활동 도서 찾기에 사용 (있으면 카카오를 먼저 씀)
-#   NL_CERT_KEY        (Secret, 선택)  국립중앙도서관 ISBN 서지정보 Open API 인증키. 독서활동 도서 찾기에 사용
+#   NL_CERT_KEY        (Secret, 선택)  국립중앙도서관 ISBN 서지정보 Open API 인증키. 카카오에 책이 없을 때 한 번 더 찾는 데 사용
 [vars]
 MODEL = "claude-opus-5-5"
 EFFORT = "low"                 # low | medium | high — 높일수록 느리고 비용이 늘어납니다
