@@ -312,6 +312,26 @@ function pdfExtraIssues(text, area) {
 
 const PDF_SKIP_RULES = new Set(['middleDot', 'quotes']);
 
+// 스포츠클럽 특기사항은 강사가 매일 나오지 않아 체육부에서 일괄 수정한다. 학년별로 요청할 선생님.
+const SPORTS_FIX_CONTACT = { 1: '최광호', 2: '조중연', 3: '최광호' };
+function sportsFixWho(grade) {
+  return SPORTS_FIX_CONTACT[grade] ? `${grade}학년 담당 ${SPORTS_FIX_CONTACT[grade]} 선생님` : '1학년과 3학년은 최광호 선생님, 2학년은 조중연 선생님';
+}
+// 동아리 기록에서 '(클럽명: …스포츠클럽)'으로 시작하는 부분 안에 고칠 곳이 있는지 본다.
+function sportsClubIssue(rec) {
+  if (rec.area !== '동아리활동' || !/스포츠\s*클럽/.test(rec.body)) return false;
+  const heads = [];
+  const re = /(?:^|[.]\s*)(\([^()]*\))/g;
+  let m;
+  while ((m = re.exec(rec.body))) heads.push({ at: m.index + m[0].length - m[1].length, sports: /스포츠\s*클럽/.test(m[1]) });
+  if (!heads.length) return false;
+  return rec.issues.some(i => {
+    let h = null;
+    for (const x of heads) if (x.at <= i.start) h = x;
+    return h ? h.sports : false;
+  }) || (rec.over && heads.some(h => h.sports));
+}
+
 function checkPdfRecord(rec) {
   const area = pdfRecordArea(rec);
   // 희망분야 줄은 따로 떼어 본다.
@@ -329,6 +349,7 @@ function checkPdfRecord(rec) {
   rec.bytes = calculateNeisBytes(body);
   rec.limit = limit;
   rec.over = limit && rec.bytes > limit;
+  rec.sportsFix = sportsClubIssue(rec);
   return rec;
 }
 
@@ -418,6 +439,9 @@ function renderPdfResults() {
       if (r.over) crit++;
     });
     const hidden = f.records.length - recs.length;
+    const fileGrade = Number((f.klass.match(/(\d)학년/) || [])[1]);
+    const sportsN = recs.filter(r => r.sportsFix).length;
+    const sportsNote = sportsN ? `<div class="rounded-2xl border-2 border-ink bg-mintPouch p-3 text-xs sm:text-sm leading-relaxed">🏃 <strong>스포츠클럽 특기사항에서 고칠 곳 ${sportsN}건</strong><br/>스포츠클럽 강사분들이 매일 나오시지 않아 수정은 체육부에서 일괄로 합니다. 직접 고치지 말고 <strong>${escapeHtml(sportsFixWho(fileGrade))}</strong>께 수정을 요청하세요.</div>` : '';
     return `
       <div class="pouch-card rounded-3xl bg-white p-5 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -425,7 +449,8 @@ function renderPdfResults() {
           <button type="button" onclick="removePdfFile(${fi})" class="pouch-btn bg-white px-3 py-1 rounded-xl font-display text-xs">이 파일 빼기</button>
         </div>
         ${f.warn ? `<p class="text-sm text-red-700">${escapeHtml(f.warn)}</p>` : ''}
-        ${shown.length ? shown.map(r => pdfRecordCard(r)).join('')
+        ${sportsNote}
+        ${shown.length ? shown.map(r => pdfRecordCard(r, fileGrade)).join('')
           : !recs.length && hidden ? `<p class="text-sm text-red-700 font-bold">이 파일에는 올해 학년 기록이 비어 있고 지난 학년 기록만 있습니다. 지난 학년 기록을 보려면 위의 '지난 학년 기록도 보기'를 켜 주세요.</p>`
           : `<p class="text-sm text-emerald-800 font-bold">✅ 고칠 곳을 찾지 못했습니다.</p>`}
       </div>`;
@@ -440,7 +465,7 @@ function renderPdfResults() {
   box.innerHTML = fileHtml;
 }
 
-function pdfRecordCard(r) {
+function pdfRecordCard(r, fileGrade) {
   const { who, what } = pdfRecordLabel(r);
   const groups = {};
   r.issues.forEach(i => {
@@ -461,6 +486,7 @@ function pdfRecordCard(r) {
       <div class="text-xs sm:text-sm leading-relaxed whitespace-pre-wrap break-words bg-white border border-neutral-300 rounded-xl p-2.5">${pdfHighlight(r.body, r.issues)}</div>
       ${r.hope ? `<div class="text-xs text-neutral-600">희망분야: ${escapeHtml(r.hope)}</div>` : ''}
       ${list ? `<ul class="text-xs sm:text-sm space-y-1">${list}</ul>` : ''}
+      ${r.sportsFix ? `<div class="rounded-xl bg-mintPouch border-2 border-ink px-3 py-2 text-xs sm:text-sm">🏃 스포츠클럽 부분은 체육부에서 일괄 수정합니다. <strong>${escapeHtml(sportsFixWho(Number(r.meta['학년']) || fileGrade))}</strong>께 수정을 요청하세요.</div>` : ''}
     </div>`;
 }
 
