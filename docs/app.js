@@ -908,7 +908,7 @@ function switchMainTab(tabId) {
     renderBookmarks();
   }
   if (tabId === 'checker') runStandaloneChecker();
-  if (tabId === 'mistakes') renderMistakes();
+  if (tabId === 'mistakes') { renderMistakes(); renderSchoolChecklist(); }
   if (tabId === 'pdfcheck' && typeof initPdfDrop === 'function') initPdfDrop();
 }
 
@@ -1431,6 +1431,71 @@ function useHelperText(idx, how) {
 ${text}` : text;
   memo.focus();
   showToast('도우미 학생용 문구를 자율 및 자치 메모에 담았습니다.');
+}
+
+// 학교 점검 리스트: 차수(1·2·3차)마다 항목별 ○/× 표시를 이 브라우저에 저장한다.
+let schoolCheckRound = Number(store.get('schoolCheckRound')) || 1;
+let schoolCheckOnlyX = false;
+function schoolCheckMarks() {
+  try { return JSON.parse(store.get(`schoolCheck${schoolCheckRound}`) || '{}'); } catch { return {}; }
+}
+function setSchoolCheck(key, mark) {
+  const marks = schoolCheckMarks();
+  if (marks[key] === mark) delete marks[key]; else marks[key] = mark;
+  store.set(`schoolCheck${schoolCheckRound}`, JSON.stringify(marks));
+  renderSchoolChecklist();
+}
+function setSchoolCheckRound(n) {
+  schoolCheckRound = n;
+  store.set('schoolCheckRound', String(n));
+  renderSchoolChecklist();
+}
+function toggleSchoolCheckOnlyX() {
+  schoolCheckOnlyX = !schoolCheckOnlyX;
+  renderSchoolChecklist();
+}
+function resetSchoolChecklist() {
+  if (!confirm(`${schoolCheckRound}차 점검 표시를 모두 지울까요?`)) return;
+  store.set(`schoolCheck${schoolCheckRound}`, '{}');
+  renderSchoolChecklist();
+}
+function renderSchoolChecklist() {
+  const box = document.getElementById('schoolChecklist');
+  if (!box) return;
+  const marks = schoolCheckMarks();
+  const total = SCHOOL_CHECKLIST.reduce((n, g) => n + g.items.length, 0);
+  const o = Object.values(marks).filter(v => v === 'o').length;
+  const x = Object.values(marks).filter(v => v === 'x').length;
+  document.getElementById('schoolCheckSummary').textContent = `${schoolCheckRound}차 · ○ ${o} · × ${x} · 남은 항목 ${total - o - x}`;
+  const btn = (on, cls) => `pouch-btn px-3 py-1 rounded-xl font-display text-xs ${on ? cls : 'bg-white hover:bg-cream'}`;
+  const head = `
+    <div class="flex flex-wrap items-center gap-2">
+      ${[1, 2, 3].map(n => `<button type="button" onclick="setSchoolCheckRound(${n})" aria-pressed="${n === schoolCheckRound}" class="${btn(n === schoolCheckRound, 'bg-butterPouch')}">${n}차 점검</button>`).join('')}
+      <button type="button" onclick="toggleSchoolCheckOnlyX()" aria-pressed="${schoolCheckOnlyX}" class="${btn(schoolCheckOnlyX, 'bg-red-100')}">× 표시만 보기</button>
+      <button type="button" onclick="resetSchoolChecklist()" class="${btn(false)} ml-auto">${schoolCheckRound}차 표시 지우기</button>
+    </div>`;
+  const groups = SCHOOL_CHECKLIST.map((g, gi) => {
+    const rows = g.items.map((t, ii) => {
+      const key = `${gi}-${ii}`, m = marks[key];
+      if (schoolCheckOnlyX && m !== 'x') return '';
+      return `
+        <li class="flex items-start gap-2 py-1.5 border-t border-dashed border-neutral-300 first:border-t-0">
+          <span class="flex-1 text-xs sm:text-sm leading-relaxed ${m === 'o' ? 'text-neutral-400' : 'text-neutral-800'}">${escapeHtml(t)}</span>
+          <span class="shrink-0 flex gap-1">
+            <button type="button" onclick="setSchoolCheck('${key}', 'o')" aria-pressed="${m === 'o'}" aria-label="확인함" class="w-8 h-8 rounded-lg border-2 border-ink font-bold ${m === 'o' ? 'bg-emerald-200' : 'bg-white hover:bg-cream'}">○</button>
+            <button type="button" onclick="setSchoolCheck('${key}', 'x')" aria-pressed="${m === 'x'}" aria-label="수정 필요" class="w-8 h-8 rounded-lg border-2 border-ink font-bold ${m === 'x' ? 'bg-red-200' : 'bg-white hover:bg-cream'}">×</button>
+          </span>
+        </li>`;
+    }).join('');
+    if (!rows.trim()) return '';
+    const done = g.items.filter((_, ii) => marks[`${gi}-${ii}`]).length;
+    return `
+      <div class="rounded-2xl border-2 border-ink bg-white p-3">
+        <div class="font-display text-sm flex justify-between gap-2"><span>${escapeHtml(g.area)}</span><span class="font-sans text-xs text-neutral-500">${done}/${g.items.length}</span></div>
+        <ul class="mt-1">${rows}</ul>
+      </div>`;
+  }).join('');
+  box.innerHTML = head + `<div class="grid grid-cols-1 lg:grid-cols-2 gap-3 mt-3">${groups || '<p class="text-sm text-neutral-500">× 표시한 항목이 없습니다.</p>'}</div>`;
 }
 
 // 생기부 점검 탭: 영역을 고르면 자주 틀리는 부분을 틀린 예와 고친 예로 보여 준다.
