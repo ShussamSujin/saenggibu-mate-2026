@@ -1078,13 +1078,13 @@ function renderCcPick() {
     chipButton(a, pickedAttitudes.has(a), `toggleAttitudePick(${i})`, 'bg-sunPouch')).join('');
 }
 
-// ---------- 수련활동과 테마형 교육활동 기재 안내 (2, 3학년) ----------
+// ---------- 2학년 수련활동과 3학년 테마형 교육활동 기재 안내 ----------
 function tripGuideHtml() {
   const g = TRIP_GUIDE;
   return `<details class="rounded-2xl border-2 border-red-500 bg-red-50 p-3 text-xs sm:text-sm">
-    <summary class="cursor-pointer font-display text-red-700 text-sm">🏕️ 수련활동과 테마형 교육활동 기재 안내 (2, 3학년 · 참여한 학생만)</summary>
+    <summary class="cursor-pointer font-display text-red-700 text-sm">🏕️ 2학년 수련활동과 3학년 테마형 교육활동 기재 안내 (참여한 학생만)</summary>
     <div class="mt-3 space-y-3">
-      <p class="text-red-900">본교 2, 3학년의 수련활동과 테마형 교육활동은 학교교육계획에서 진로활동으로 편성되어 있어 참여한 학생의 <strong>진로활동 특기사항</strong>에 입력할 수 있습니다.</p>
+      <p class="text-red-900">본교 2학년 수련활동과 3학년 테마형 교육활동은 학교교육계획에서 진로활동으로 편성되어 있어 참여한 학생의 <strong>진로활동 특기사항</strong>에 입력할 수 있습니다.</p>
       <div>
         <div class="font-display text-ink mb-1">입력 근거</div>
         <ul class="space-y-1">${g.basis.map(([k, v, p]) => `<li class="rounded-xl bg-white border-2 border-ink px-2.5 py-1.5"><strong>${escapeHtml(k)}</strong> ${escapeHtml(v)} <span class="text-neutral-500">(${p})</span></li>`).join('')}</ul>

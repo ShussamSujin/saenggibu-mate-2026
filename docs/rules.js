@@ -606,7 +606,7 @@ const CLUB_LIST = [
   { name: '빛나는 자아정체성', grades: '전 학년', desc: '지역 청소년 기관을 방문하여 자아정체성을 탐색하는 다양한 활동을 함' },
 ];
 
-// 2·3학년 수련활동과 테마형 교육활동 (학교교육계획에서 진로활동으로 편성). 참여한 학생만 고른다.
+// 2학년 수련활동과 3학년 테마형 교육활동 (학교교육계획에서 진로활동으로 편성). 참여한 학생만 고른다.
 const TRIP_CAREER_ITEMS = {
   '수련활동': [
     '수련활동에서 모둠원과 함께 공동체 협력 과제를 해결하며 맡은 역할을 책임감 있게 수행함',
@@ -619,9 +619,9 @@ const TRIP_CAREER_ITEMS = {
     '테마형 교육활동에서 모둠 일정과 준비물을 스스로 점검하고 체험 프로그램에 참여함',
   ],
 };
-const TRIP_CAREER_GROUPS = ['2학년', '3학년'].flatMap(grade => Object.entries(TRIP_CAREER_ITEMS).map(([name, items]) => ({
-  grade, group: `${grade} ${name} (참여한 학생만)`, items,
-})));
+const TRIP_CAREER_GROUPS = [['2학년', '수련활동'], ['3학년', '테마형 교육활동']].map(([grade, name]) => ({
+  grade, group: `${grade} ${name} (참여한 학생만)`, items: TRIP_CAREER_ITEMS[name],
+}));
 
 // 수련활동과 테마형 교육활동 진로활동 특기사항 기재 안내 (교무 안내 자료)
 const TRIP_GUIDE = {
